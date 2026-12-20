@@ -3,7 +3,6 @@
 #include "DynamicArrayStore.h"
 #include "HashTableStore.h"
 
-#include <algorithm>
 #include <cassert>
 #include <iostream>
 #include <string>
@@ -24,11 +23,21 @@ static SalesRecord makeRecord(long long id, double profit, const std::string& it
 
 static std::vector<long long> sortedIds(const std::vector<SalesRecord>& recs) {
     std::vector<long long> ids;
-    ids.reserve(recs.size());
-    for (const auto& r : recs) {
-        ids.push_back(r.orderId);
+    for (size_t i = 0; i < recs.size(); ++i) {
+        ids.push_back(recs[i].orderId);
     }
-    std::sort(ids.begin(), ids.end());
+    // Simple selection sort (no extra library needed).
+    for (size_t i = 0; i < ids.size(); ++i) {
+        size_t minIdx = i;
+        for (size_t j = i + 1; j < ids.size(); ++j) {
+            if (ids[j] < ids[minIdx]) {
+                minIdx = j;
+            }
+        }
+        long long temp = ids[i];
+        ids[i] = ids[minIdx];
+        ids[minIdx] = temp;
+    }
     return ids;
 }
 
