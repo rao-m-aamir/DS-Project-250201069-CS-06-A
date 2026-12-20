@@ -1,0 +1,29 @@
+# Build outputs
+build/
+*.exe
+*.o
+*.obj
+*.pdb
+*.ilk
+*.out
+*.exp
+*.lib
+
+# IDE / OS files
+.vscode/
+.vs/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Large raw datasets (keep sample_100_rows.csv tracked)
+data/*.csv
+!data_scripts/sample_100_rows.csv
+
+# Node / optional frontend
+node_modules/
+dashboard/dist/
