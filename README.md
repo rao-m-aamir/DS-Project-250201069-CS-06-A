@@ -91,18 +91,18 @@ Workload: bulk CSV load + 4,000 exact ID lookups (2k hits, 2k misses) + 2,000 pr
 
 | Data Structure | N | Load (ms) | Lookup (ms) | Range (ms) | Update (ms) | Delete (ms) | Peak RAM (MB) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `DynamicArray` | 100,000 | 377.10 | 1,113.16 | 1,745.86 | 405.15 | 584.65 | 18.92 |
-| `AVLTree` | 100,000 | 543.82 | 14,403.69 | 252.30 | 2,077.72 | 2,107.55 | 17.18 |
-| `HashTable` | 100,000 | 229.10 | 0.15 | 4,608.80 | 0.06 | 0.24 | 37.92 |
+| `DynamicArray` | 100,000 | 222.78 | 614.90 | 957.72 | 149.69 | 163.38 | 18.92 |
+| `AVLTree` | 100,000 | 248.27 | 6,271.50 | 181.24 | 1,866.66 | 1,886.75 | 17.18 |
+| `HashTable` | 100,000 | 256.20 | 0.10 | 4,718.57 | 0.06 | 0.28 | 37.92 |
 
 Full results for `N = 10k, 25k, 50k, 100k` are saved in [benchmarks/results.csv](benchmarks/results.csv), with charts in `report/plots/` and analysis in `report/MarginPulse_Report.pdf`.
 
 ---
 
 ## Key Takeaways
-- **Best for exact `orderId` lookup, update, and delete:** `HashTableStore` (`0.15 ms` lookup, `0.06 ms` update, `0.24 ms` delete at 100k records), at the cost of `~2x` memory (`37.92 MB`) for load-factor slack.
-- **Best for profit-range queries and Top-K rankings:** `AVLTreeStore` (`252.30 ms` for 2,000 range queries at 100k — `6.9x` faster than `DynamicArray` and `18.3x` faster than `HashTable`), with lowest tracked RAM at 100k (`17.18 MB`, exact allocation with no power-of-2 slack).
-- **Why `AVLTree` exact ID lookup is slower than `DynamicArray` even though both are O(N):** `DynamicArray` scans contiguous memory (cache-friendly), while `AVLTree` chases scattered heap pointers (`14,403.69 ms` vs `1,113.16 ms`).
+- **Best for exact `orderId` lookup, update, and delete:** `HashTableStore` (`0.10 ms` lookup, `0.06 ms` update, `0.28 ms` delete at 100k records), at the cost of `~2x` memory (`37.92 MB`) for load-factor slack.
+- **Best for profit-range queries and Top-K rankings:** `AVLTreeStore` (`181.24 ms` for 2,000 range queries at 100k — `5.3x` faster than `DynamicArray` and `26.0x` faster than `HashTable`), with lowest tracked RAM at 100k (`17.18 MB`, exact allocation with no power-of-2 slack).
+- **Why `AVLTree` exact ID lookup is slower than `DynamicArray` even though both are O(N):** `DynamicArray` scans contiguous memory (cache-friendly), while `AVLTree` chases scattered heap pointers (`6,271.50 ms` vs `614.90 ms`).
 
 ---
 
