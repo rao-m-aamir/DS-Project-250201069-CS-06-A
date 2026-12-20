@@ -127,10 +127,15 @@ def main():
     story.append(Paragraph("MarginPulse: Retail Profit Margin &amp; Pricing Decision Engine", styles["DocTitle"]))
     story.append(Paragraph("Course 209111 — Data Structures (Fall 2026) | Institute of Space Technology (IST)", styles["DocSub"]))
 
+    url_para = Paragraph(
+        '<link href="https://github.com/rao-m-aamir/DS-Project-250201069-CS-06-A" color="#2E86AB">'
+        'github.com/rao-m-aamir/DS-Project-250201069-CS-06-A</link>',
+        ParagraphStyle("LinkCell", fontSize=8.1, leading=10),
+    )
     meta = [
         ["Student Name", "Muhammad Aamir Saifi", "Registration No.", "250201069"],
         ["Section", "CS-06-A", "Instructor", "Hashim Ayub"],
-        ["Repository", "DS-Project-250201069-CS-06-A", "GitHub URL", "<Add GitHub repository link before submission>"],
+        ["Repository", "DS-Project-250201069-CS-06-A", "GitHub URL", url_para],
     ]
     meta_tbl = Table(meta, colWidths=[1.15 * inch, 2.25 * inch, 1.15 * inch, 2.75 * inch])
     meta_tbl.setStyle(TableStyle([
