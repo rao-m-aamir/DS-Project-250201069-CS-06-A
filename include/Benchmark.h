@@ -15,31 +15,27 @@ struct BenchmarkResult {
     double updateMs;
     double deleteMs;
     double peakRamMB;
-    double osRssMB;
 };
 
 class Benchmark {
 public:
-    // Runs identical stress workloads for all three data structures across
-    // N in {10000, 25000, 50000, 100000} (skipping sizes larger than dataset).
+    // Runs identical workloads for all three data structures across
+    // N = 10000, 25000, 50000, 100000 (skipping sizes larger than dataset).
     static std::vector<BenchmarkResult> runSuite(const std::string& csvPath,
                                                  const std::string& outputCsvPath);
 
-    // Runs a single benchmark for one store type: "array", "avl", or "hash".
+    // Runs one benchmark for a given store type: "array", "avl", or "hash".
     static BenchmarkResult runSingle(const std::string& storeType,
                                      const std::string& csvPath,
                                      size_t n,
-                                     const std::vector<SalesRecord>& sampleRecords);
+                                     const std::vector<SalesRecord>& referenceRecords);
 
-    // Prints a formatted console summary table.
+    // Prints a simple summary table to the console.
     static void printTable(const std::vector<BenchmarkResult>& results);
 
-    // Exports results to CSV matching spec columns.
+    // Writes results to a CSV file.
     static bool exportCsv(const std::vector<BenchmarkResult>& results,
                           const std::string& outputCsvPath);
-
-    // Returns current process resident memory in MB (best-effort OS check).
-    static double getProcessRssMB();
 };
 
 #endif // BENCHMARK_H

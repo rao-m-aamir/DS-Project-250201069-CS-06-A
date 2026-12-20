@@ -11,12 +11,11 @@ HashTableStore::~HashTableStore() {
 }
 
 size_t HashTableStore::hashKey(long long orderId) const {
-    // Simple multiplicative hash to spread sequential or clustered IDs evenly.
-    unsigned long long x = static_cast<unsigned long long>(orderId);
-    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
-    x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
-    x = x ^ (x >> 31);
-    return static_cast<size_t>(x % capacity_);
+    // Simple modulo hash: easy to trace by hand and distributes random 9-digit Order IDs well.
+    if (orderId < 0) {
+        orderId = -orderId;
+    }
+    return static_cast<size_t>(orderId) % capacity_;
 }
 
 void HashTableStore::rehash(size_t newCapacity) {

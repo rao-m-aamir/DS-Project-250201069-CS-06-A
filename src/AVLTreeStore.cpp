@@ -1,6 +1,8 @@
 #include "AVLTreeStore.h"
 
-#include <algorithm>
+static int maxInt(int a, int b) {
+    return (a > b) ? a : b;
+}
 
 AVLTreeStore::AVLTreeStore() : root_(nullptr), count_(0) {}
 
@@ -32,7 +34,7 @@ int AVLTreeStore::nodeHeight(const AVLNode* node) {
 
 void AVLTreeStore::updateHeight(AVLNode* node) {
     if (node) {
-        node->height = 1 + std::max(nodeHeight(node->left), nodeHeight(node->right));
+        node->height = 1 + maxInt(nodeHeight(node->left), nodeHeight(node->right));
     }
 }
 

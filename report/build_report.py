@@ -247,8 +247,8 @@ def main():
     story.append(Paragraph(
         "Maintains a contiguous array of <code>HashSlot</code> entries keyed by <code>orderId</code>, where "
         "each slot carries a state flag: <code>EMPTY</code>, <code>OCCUPIED</code>, or <code>DELETED</code> "
-        "(tombstone). Keys are hashed using a 64-bit multiplicative mixing function modulo <code>capacity_</code> "
-        "to spread order IDs uniformly, with linear probing <code>(start + step) % capacity_</code> resolving collisions.",
+        "(tombstone). Keys are hashed using simple modulo hashing (<code>|orderId| % capacity_</code>) "
+        "to spread the random 9-digit order IDs evenly, with linear probing <code>(start + step) % capacity_</code> resolving collisions.",
         styles["Body"],
     ))
     story.append(Paragraph("&bull; <b>Tombstones &amp; Deletion:</b> Marking removed entries <code>DELETED</code> preserves probe chains for keys inserted later in the same cluster. During <code>insert()</code>, the first encountered tombstone is remembered and reused after confirming the key is not already present further down the chain.", styles["BulletBody"]))
@@ -272,7 +272,7 @@ def main():
         "<b>Hardware &amp; Software Environment:</b> 13th Gen Intel Core i5-1335U (10 cores / 12 threads), "
         "15.7 GB usable RAM (16 GB installed), Microsoft Windows 11 Pro, MSVC 14.51 (Visual Studio 18 Build "
         "Tools) compiled with <code>/std:c++17 /O2 /EHsc /W4</code> (zero warnings). Benchmarks were timed using "
-        "<code>std::chrono::high_resolution_clock</code> with a fixed PRNG seed (<code>42</code>) so every "
+        "<code>std::chrono::high_resolution_clock</code> with a fixed linear congruential generator seed (<code>42</code>) so every "
         "structure executed identical queries:",
         styles["Body"],
     ))
@@ -337,18 +337,18 @@ def main():
 
     verdict = [
         ["Workload Criterion", "Winner (N = 100k)", "Worst (N = 100k)", "Reason"],
-        ["Exact Order ID Lookup\n(4,000 ops)", "HashTable\n(0.15 ms)", "AVLTree\n(14,403.69 ms)", "O(1) probing vs O(N) pointer-chasing DFS (96,025x gap)"],
-        ["Profit-Range Query\n(2,000 ops)", "AVLTree\n(252.30 ms)", "HashTable\n(4,608.80 ms)", "O(log N + k) pruning vs scanning 262,144 slots (18.3x gap)"],
-        ["Profit Update\n(2,000 ops)", "HashTable\n(0.06 ms)", "AVLTree\n(2,077.72 ms)", "O(1) in-place update vs O(N) find + delete/re-insert"],
-        ["Delete + Re-insert\n(2,000 pairs)", "HashTable\n(0.24 ms)", "AVLTree\n(2,107.55 ms)", "Tombstone flip vs O(N) search + tree rebalancing"],
+        ["Exact Order ID Lookup\n(4,000 ops)", "HashTable\n(0.10 ms)", "AVLTree\n(6,271.50 ms)", "O(1) probing vs O(N) pointer-chasing DFS (62,715x gap)"],
+        ["Profit-Range Query\n(2,000 ops)", "AVLTree\n(181.24 ms)", "HashTable\n(4,718.57 ms)", "O(log N + k) pruning vs scanning 262,144 slots (26.0x gap)"],
+        ["Profit Update\n(2,000 ops)", "HashTable\n(0.06 ms)", "AVLTree\n(1,866.66 ms)", "O(1) in-place update vs O(N) find + delete/re-insert"],
+        ["Delete + Re-insert\n(2,000 pairs)", "HashTable\n(0.28 ms)", "AVLTree\n(1,886.75 ms)", "Tombstone flip vs O(N) search + tree rebalancing"],
         ["Peak Tracked RAM\n(N = 100,000)", "AVLTree\n(17.18 MB)", "HashTable\n(37.92 MB)", "Exact 100k nodes vs 262k hash slots (pow-2 slack)"],
     ]
     story.append(make_table(verdict, [1.55 * inch, 1.25 * inch, 1.25 * inch, 3.25 * inch], font_size=8.1))
     story.append(Spacer(1, 8))
 
     story.append(Paragraph("Key Engineering Insights", styles["SecHead"]))
-    story.append(Paragraph("&bull; <b>CPU Cache Locality Explains AVL vs. Array Lookups:</b> Both <code>DynamicArrayStore</code> and the profit-keyed <code>AVLTreeStore</code> perform O(N) work for <code>findByOrderId</code>, yet the array finished in <b>1,113.16 ms</b> while the AVL tree took <b>14,403.69 ms</b> (12.9&times; slower). Sequential array scans exploit CPU cache lines and hardware prefetching, whereas tree traversals follow scattered heap pointers.", styles["BulletBody"]))
-    story.append(Paragraph("&bull; <b>Power-of-2 Allocation Slack Explains RAM Rankings:</b> At N = 100,000, <code>DynamicArrayStore</code> doubles from 65,536 to <b>131,072 slots</b> (18.92 MB, ~31% unused slack), making it slightly larger than <code>AVLTreeStore</code>'s exact 100,000 nodes (17.18 MB). <code>HashTableStore</code> doubles to <b>262,144 slots</b> (37.92 MB) to keep load factor &le; 0.70, which also explains why its full-table range scan (4,608.80 ms) is 2.6&times; slower than the tighter array scan (1,745.86 ms).", styles["BulletBody"]))
+    story.append(Paragraph("&bull; <b>CPU Cache Locality Explains AVL vs. Array Lookups:</b> Both <code>DynamicArrayStore</code> and the profit-keyed <code>AVLTreeStore</code> perform O(N) work for <code>findByOrderId</code>, yet the array finished in <b>614.90 ms</b> while the AVL tree took <b>6,271.50 ms</b> (10.2&times; slower). Sequential array scans exploit CPU cache lines and hardware prefetching, whereas tree traversals follow scattered heap pointers.", styles["BulletBody"]))
+    story.append(Paragraph("&bull; <b>Power-of-2 Allocation Slack Explains RAM Rankings:</b> At N = 100,000, <code>DynamicArrayStore</code> doubles from 65,536 to <b>131,072 slots</b> (18.92 MB, ~31% unused slack), making it slightly larger than <code>AVLTreeStore</code>'s exact 100,000 nodes (17.18 MB). <code>HashTableStore</code> doubles to <b>262,144 slots</b> (37.92 MB) to keep load factor &le; 0.70, which also explains why its full-table range scan (4,718.57 ms) is 4.9&times; slower than the tighter array scan (957.72 ms).", styles["BulletBody"]))
     story.append(Paragraph("&bull; <b>Practical Crossover &amp; Production Recommendation:</b> For small datasets (N &le; 10,000), all three structures respond in tens of milliseconds, so a simple dynamic array is acceptable. At N = 100,000+, transactional order-ID systems should choose <b>HashTableStore</b>, while analytics dashboards performing frequent profit-range or Top-K queries should choose <b>AVLTreeStore</b> (or maintain a combined index pairing both when memory allows).", styles["BulletBody"]))
     story.append(Paragraph("&bull; <b>Worst Overall Structure for Mixed Production Workloads:</b> <code>DynamicArrayStore</code> serves well as a baseline, but offers neither O(1) point lookups nor O(log N + k) range queries — it only avoids being slowest on ID lookups due to cache-friendly contiguous memory.", styles["BulletBody"]))
 

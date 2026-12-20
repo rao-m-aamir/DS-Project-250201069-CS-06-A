@@ -7,14 +7,13 @@
 #include <chrono>
 #include <iomanip>
 #include <iostream>
-#include <limits>
 #include <string>
 #include <vector>
 
-using Clock = std::chrono::high_resolution_clock;
-
-static double elapsedUs(Clock::time_point start, Clock::time_point end) {
-    return std::chrono::duration<double, std::micro>(end - start).count();
+static double elapsedUs(std::chrono::high_resolution_clock::time_point start,
+                        std::chrono::high_resolution_clock::time_point end) {
+    long long us = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+    return static_cast<double>(us);
 }
 
 static void printRecord(const SalesRecord& r) {
@@ -30,7 +29,7 @@ static void printRecord(const SalesRecord& r) {
 
 static void clearInputLine() {
     std::cin.clear();
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    std::cin.ignore(10000, '\n');
 }
 
 static void printMenu(const std::string& currentCsv, size_t loadedCount) {
@@ -54,12 +53,12 @@ static void printMenu(const std::string& currentCsv, size_t loadedCount) {
 }
 
 int main(int argc, char* argv[]) {
-    // Optional non-interactive benchmark mode:
+    // Non-interactive benchmark mode:
     //   marginpulse --benchmark <csv_path> [output_csv]
     if (argc >= 3 && std::string(argv[1]) == "--benchmark") {
         std::string csvPath = argv[2];
         std::string outPath = (argc >= 4) ? argv[3] : "benchmarks/results.csv";
-        auto results = Benchmark::runSuite(csvPath, outPath);
+        std::vector<BenchmarkResult> results = Benchmark::runSuite(csvPath, outPath);
         return results.empty() ? 1 : 0;
     }
 
@@ -75,6 +74,7 @@ int main(int argc, char* argv[]) {
 
     while (true) {
         printMenu(csvPath, arrayStore.size());
+
         int choice = -1;
         if (!(std::cin >> choice)) {
             if (std::cin.eof()) {
@@ -92,6 +92,11 @@ int main(int argc, char* argv[]) {
         }
 
         if (choice == 1) {
+            if (loaded) {
+                std::cout << "Note: restart CLI to reload a fresh dataset.\n";
+                continue;
+            }
+
             std::cout << "Enter CSV path [" << csvPath << "]: ";
             std::string inputPath;
             std::getline(std::cin, inputPath);
@@ -103,10 +108,8 @@ int main(int argc, char* argv[]) {
             size_t maxRows = 0;
             if (!(std::cin >> maxRows)) {
                 maxRows = 0;
-                clearInputLine();
-            } else {
-                clearInputLine();
             }
+            clearInputLine();
 
             std::vector<SalesRecord> buffer;
             size_t count = CSVLoader::loadToVector(csvPath, buffer, maxRows);
@@ -115,24 +118,17 @@ int main(int argc, char* argv[]) {
                 continue;
             }
 
-            // Rebuild fresh stores by resetting via placement? Simpler: create local and use swap not needed;
-            // keep CLI simple by disallowing duplicate reload without restart or use pointers.
-            if (loaded) {
-                std::cout << "Note: restart CLI to reload a clean dataset.\n";
-                continue;
-            }
+            auto t0 = std::chrono::high_resolution_clock::now();
+            for (size_t i = 0; i < buffer.size(); ++i) arrayStore.insert(buffer[i]);
+            auto t1 = std::chrono::high_resolution_clock::now();
 
-            auto t0 = Clock::now();
-            for (const auto& r : buffer) arrayStore.insert(r);
-            auto t1 = Clock::now();
+            auto t2 = std::chrono::high_resolution_clock::now();
+            for (size_t i = 0; i < buffer.size(); ++i) avlStore.insert(buffer[i]);
+            auto t3 = std::chrono::high_resolution_clock::now();
 
-            auto t2 = Clock::now();
-            for (const auto& r : buffer) avlStore.insert(r);
-            auto t3 = Clock::now();
-
-            auto t4 = Clock::now();
-            for (const auto& r : buffer) hashStore.insert(r);
-            auto t5 = Clock::now();
+            auto t4 = std::chrono::high_resolution_clock::now();
+            for (size_t i = 0; i < buffer.size(); ++i) hashStore.insert(buffer[i]);
+            auto t5 = std::chrono::high_resolution_clock::now();
 
             loaded = true;
             std::cout << "Loaded " << count << " records:\n"
@@ -158,28 +154,29 @@ int main(int argc, char* argv[]) {
             }
             clearInputLine();
 
-            auto t0 = Clock::now();
+            auto t0 = std::chrono::high_resolution_clock::now();
             const SalesRecord* rArr = arrayStore.findByOrderId(orderId);
-            auto t1 = Clock::now();
+            auto t1 = std::chrono::high_resolution_clock::now();
 
-            auto t2 = Clock::now();
+            auto t2 = std::chrono::high_resolution_clock::now();
             const SalesRecord* rAvl = avlStore.findByOrderId(orderId);
-            auto t3 = Clock::now();
+            auto t3 = std::chrono::high_resolution_clock::now();
 
-            auto t4 = Clock::now();
+            auto t4 = std::chrono::high_resolution_clock::now();
             const SalesRecord* rHash = hashStore.findByOrderId(orderId);
-            auto t5 = Clock::now();
+            auto t5 = std::chrono::high_resolution_clock::now();
 
-            if (rHash) {
+            if (rHash != nullptr) {
                 printRecord(*rHash);
             } else {
                 std::cout << "Order ID " << orderId << " not found.\n";
             }
+            std::cout << "Found — Array: " << (rArr ? "yes" : "no")
+                      << " | AVL: " << (rAvl ? "yes" : "no")
+                      << " | Hash: " << (rHash ? "yes" : "no") << "\n";
             std::cout << "Timings (us) — Array: " << std::fixed << std::setprecision(2) << elapsedUs(t0, t1)
                       << " | AVL: " << elapsedUs(t2, t3)
                       << " | Hash: " << elapsedUs(t4, t5) << "\n";
-            (void)rArr;
-            (void)rAvl;
         } else if (choice == 3) {
             double minP = 0.0, maxP = 0.0;
             std::cout << "Enter minProfit and maxProfit (space-separated): ";
@@ -189,17 +186,17 @@ int main(int argc, char* argv[]) {
             }
             clearInputLine();
 
-            auto t0 = Clock::now();
-            auto resArr = arrayStore.findByProfitRange(minP, maxP);
-            auto t1 = Clock::now();
+            auto t0 = std::chrono::high_resolution_clock::now();
+            std::vector<SalesRecord> resArr = arrayStore.findByProfitRange(minP, maxP);
+            auto t1 = std::chrono::high_resolution_clock::now();
 
-            auto t2 = Clock::now();
-            auto resAvl = avlStore.findByProfitRange(minP, maxP);
-            auto t3 = Clock::now();
+            auto t2 = std::chrono::high_resolution_clock::now();
+            std::vector<SalesRecord> resAvl = avlStore.findByProfitRange(minP, maxP);
+            auto t3 = std::chrono::high_resolution_clock::now();
 
-            auto t4 = Clock::now();
-            auto resHash = hashStore.findByProfitRange(minP, maxP);
-            auto t5 = Clock::now();
+            auto t4 = std::chrono::high_resolution_clock::now();
+            std::vector<SalesRecord> resHash = hashStore.findByProfitRange(minP, maxP);
+            auto t5 = std::chrono::high_resolution_clock::now();
 
             std::cout << "Matches — Array: " << resArr.size()
                       << " | AVL: " << resAvl.size()
@@ -224,14 +221,14 @@ int main(int argc, char* argv[]) {
             }
             clearInputLine();
 
-            auto t0 = Clock::now();
-            auto topK = avlStore.getTopK(k);
-            auto t1 = Clock::now();
+            auto t0 = std::chrono::high_resolution_clock::now();
+            std::vector<SalesRecord> topK = avlStore.getTopK(k);
+            auto t1 = std::chrono::high_resolution_clock::now();
 
             std::cout << "Top " << topK.size() << " orders (AVL reverse in-order in "
                       << std::fixed << std::setprecision(2) << elapsedUs(t0, t1) << " us):\n";
-            for (const auto& r : topK) {
-                printRecord(r);
+            for (size_t i = 0; i < topK.size(); ++i) {
+                printRecord(topK[i]);
             }
         } else if (choice == 5) {
             long long orderId = 0;
@@ -276,8 +273,7 @@ int main(int argc, char* argv[]) {
                       << " | cap: " << hashStore.getCapacity()
                       << " | load: " << hashStore.getLoadFactor()
                       << " | tombstones: " << hashStore.getTombstoneCount()
-                      << " | RAM: " << hashStore.getMemoryBytes() / mb << " MB\n"
-                      << "Process RSS  — " << Benchmark::getProcessRssMB() << " MB\n";
+                      << " | RAM: " << hashStore.getMemoryBytes() / mb << " MB\n";
         } else {
             std::cout << "Unknown option.\n";
         }
