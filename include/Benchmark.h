@@ -1,5 +1,4 @@
-#ifndef BENCHMARK_H
-#define BENCHMARK_H
+#pragma once
 
 #include "DataStore.h"
 
@@ -27,5 +26,3 @@ bool runAllBenchmarks(string csvPath, string outputPath);
 
 void printResults(vector<Result>& results);
 bool saveResults(vector<Result>& results, string outputPath);
-
-#endif

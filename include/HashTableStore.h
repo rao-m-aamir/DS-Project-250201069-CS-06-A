@@ -1,5 +1,4 @@
-#ifndef HASH_TABLE_STORE_H
-#define HASH_TABLE_STORE_H
+#pragma once
 
 #include "DataStore.h"
 
@@ -43,5 +42,3 @@ public:
     int getMemoryBytes();
     string getName();
 };
-
-#endif

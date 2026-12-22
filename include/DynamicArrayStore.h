@@ -1,5 +1,4 @@
-#ifndef DYNAMIC_ARRAY_STORE_H
-#define DYNAMIC_ARRAY_STORE_H
+#pragma once
 
 #include "DataStore.h"
 
@@ -25,5 +24,3 @@ public:
     int getMemoryBytes();
     string getName();
 };
-
-#endif

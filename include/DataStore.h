@@ -1,7 +1,5 @@
-#ifndef DATA_STORE_H
-#define DATA_STORE_H
+#pragma once
 
-#include <cstddef> // for NULL
 #include <string>
 #include <vector>
 using namespace std;
@@ -49,5 +47,3 @@ public:
 
     virtual ~DataStore() {}
 };
-
-#endif
