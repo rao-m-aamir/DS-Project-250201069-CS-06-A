@@ -1,199 +1,163 @@
 #include "HashTableStore.h"
 
-HashTableStore::HashTableStore(size_t initialCapacity)
-    : table_(nullptr), capacity_(initialCapacity < 8 ? 8 : initialCapacity),
-      count_(0), tombstones_(0) {
-    table_ = new HashSlot[capacity_];
+HashTableStore::HashTableStore() {
+    capacity = 32;
+    size = 0;
+    tombstones = 0;
+    table = new HashSlot[capacity];
 }
 
 HashTableStore::~HashTableStore() {
-    delete[] table_;
+    delete[] table;
 }
 
-size_t HashTableStore::hashKey(long long orderId) const {
-    // Simple modulo hash: easy to trace by hand and distributes random 9-digit Order IDs well.
+// Turns an orderId into a slot number between 0 and capacity - 1.
+int HashTableStore::hashFunction(long long orderId) {
     if (orderId < 0) {
         orderId = -orderId;
     }
-    return static_cast<size_t>(orderId) % capacity_;
+    return (int)(orderId % capacity);
 }
 
-void HashTableStore::rehash(size_t newCapacity) {
-    HashSlot* oldTable = table_;
-    size_t oldCapacity = capacity_;
+// Returns the slot number holding orderId, or -1 if it is not in the table.
+int HashTableStore::findIndex(long long orderId) {
+    int index = hashFunction(orderId);
 
-    table_ = new HashSlot[newCapacity];
-    capacity_ = newCapacity;
-    count_ = 0;
-    tombstones_ = 0;
+    // Keep walking forward until an EMPTY slot. DELETED slots are skipped, because
+    // the record we want may have been placed after them.
+    // The table is never more than 70% full, so an EMPTY slot always exists.
+    while (table[index].state != EMPTY) {
+        if (table[index].state == OCCUPIED && table[index].data.orderId == orderId) {
+            return index;
+        }
+        index = (index + 1) % capacity;
+    }
+    return -1;
+}
 
-    for (size_t i = 0; i < oldCapacity; ++i) {
-        if (oldTable[i].state == SlotState::OCCUPIED) {
-            size_t idx = hashKey(oldTable[i].data.orderId);
-            while (table_[idx].state == SlotState::OCCUPIED) {
-                idx = (idx + 1) % capacity_;
+// Builds a new table with newCapacity slots and puts every record back in.
+// DELETED slots are not copied, so this also cleans out the tombstones.
+void HashTableStore::rehash(int newCapacity) {
+    HashSlot* oldTable = table;
+    int oldCapacity = capacity;
+
+    table = new HashSlot[newCapacity];
+    capacity = newCapacity;
+    tombstones = 0;
+
+    for (int i = 0; i < oldCapacity; i++) {
+        if (oldTable[i].state == OCCUPIED) {
+            int index = hashFunction(oldTable[i].data.orderId);
+            while (table[index].state == OCCUPIED) {
+                index = (index + 1) % capacity;
             }
-            table_[idx].data = oldTable[i].data;
-            table_[idx].state = SlotState::OCCUPIED;
-            ++count_;
+            table[index].data = oldTable[i].data;
+            table[index].state = OCCUPIED;
         }
     }
 
     delete[] oldTable;
 }
 
-void HashTableStore::ensureCapacity() {
-    double effectiveLoad = static_cast<double>(count_ + tombstones_ + 1) / static_cast<double>(capacity_);
-    if (effectiveLoad <= MAX_LOAD_FACTOR) {
+void HashTableStore::insert(const SalesRecord& rec) {
+    // Rehash if the table would be more than 70% full (counting tombstones).
+    if (size + tombstones + 1 > capacity * 0.70) {
+        if (size + 1 > capacity * 0.55) {
+            rehash(capacity * 2);   // Many real records: make the table bigger.
+        } else {
+            rehash(capacity);       // Mostly tombstones: same size, just clean up.
+        }
+    }
+
+    // If the orderId is already in the table, replace that record.
+    int index = findIndex(rec.orderId);
+    if (index != -1) {
+        table[index].data = rec;
         return;
     }
 
-    // If actual occupied count is high, double table size; otherwise purge tombstones in place.
-    double occupiedLoad = static_cast<double>(count_ + 1) / static_cast<double>(capacity_);
-    if (occupiedLoad > 0.55) {
-        rehash(capacity_ * 2);
-    } else {
-        rehash(capacity_);
+    // Otherwise use the first slot that is EMPTY or DELETED.
+    index = hashFunction(rec.orderId);
+    while (table[index].state == OCCUPIED) {
+        index = (index + 1) % capacity;
     }
+    if (table[index].state == DELETED) {
+        tombstones--;
+    }
+    table[index].data = rec;
+    table[index].state = OCCUPIED;
+    size++;
 }
 
-void HashTableStore::insert(const SalesRecord& rec) {
-    ensureCapacity();
-
-    size_t start = hashKey(rec.orderId);
-    size_t firstDeleted = capacity_; // Sentinel meaning "no tombstone seen yet".
-
-    for (size_t step = 0; step < capacity_; ++step) {
-        size_t idx = (start + step) % capacity_;
-
-        if (table_[idx].state == SlotState::OCCUPIED) {
-            if (table_[idx].data.orderId == rec.orderId) {
-                // Key already exists: overwrite record in place.
-                table_[idx].data = rec;
-                return;
-            }
-        } else if (table_[idx].state == SlotState::DELETED) {
-            if (firstDeleted == capacity_) {
-                firstDeleted = idx;
-            }
-        } else {
-            // EMPTY slot ends the probe chain.
-            size_t target = (firstDeleted != capacity_) ? firstDeleted : idx;
-            if (table_[target].state == SlotState::DELETED) {
-                --tombstones_;
-            }
-            table_[target].data = rec;
-            table_[target].state = SlotState::OCCUPIED;
-            ++count_;
-            return;
-        }
+SalesRecord* HashTableStore::findByOrderId(long long orderId) {
+    int index = findIndex(orderId);
+    if (index == -1) {
+        return NULL;
     }
-
-    // Fallback (should not happen because ensureCapacity keeps load <= 0.70).
-    if (firstDeleted != capacity_) {
-        table_[firstDeleted].data = rec;
-        table_[firstDeleted].state = SlotState::OCCUPIED;
-        --tombstones_;
-        ++count_;
-    }
+    return &table[index].data;
 }
 
-const SalesRecord* HashTableStore::findByOrderId(long long orderId) const {
-    size_t start = hashKey(orderId);
-
-    for (size_t step = 0; step < capacity_; ++step) {
-        size_t idx = (start + step) % capacity_;
-
-        if (table_[idx].state == SlotState::EMPTY) {
-            return nullptr;
-        }
-        if (table_[idx].state == SlotState::OCCUPIED &&
-            table_[idx].data.orderId == orderId) {
-            return &table_[idx].data;
-        }
-    }
-
-    return nullptr;
-}
-
-std::vector<SalesRecord> HashTableStore::findByProfitRange(double minProfit, double maxProfit) const {
-    std::vector<SalesRecord> results;
-    for (size_t i = 0; i < capacity_; ++i) {
-        if (table_[i].state == SlotState::OCCUPIED &&
-            table_[i].data.totalProfit >= minProfit &&
-            table_[i].data.totalProfit <= maxProfit) {
-            results.push_back(table_[i].data);
+// A hash table is not sorted by profit, so every slot must be checked.
+vector<SalesRecord> HashTableStore::findByProfitRange(double minProfit, double maxProfit) {
+    vector<SalesRecord> results;
+    for (int i = 0; i < capacity; i++) {
+        if (table[i].state == OCCUPIED &&
+            table[i].data.totalProfit >= minProfit &&
+            table[i].data.totalProfit <= maxProfit) {
+            results.push_back(table[i].data);
         }
     }
     return results;
 }
 
 bool HashTableStore::updateProfit(long long orderId, double newProfit) {
-    size_t start = hashKey(orderId);
-
-    for (size_t step = 0; step < capacity_; ++step) {
-        size_t idx = (start + step) % capacity_;
-
-        if (table_[idx].state == SlotState::EMPTY) {
-            return false;
-        }
-        if (table_[idx].state == SlotState::OCCUPIED &&
-            table_[idx].data.orderId == orderId) {
-            table_[idx].data.totalProfit = newProfit;
-            return true;
-        }
+    int index = findIndex(orderId);
+    if (index == -1) {
+        return false;
     }
-
-    return false;
+    table[index].data.totalProfit = newProfit;
+    return true;
 }
 
+// The slot is marked DELETED instead of EMPTY, so searches for other
+// records keep walking past it.
 bool HashTableStore::removeByOrderId(long long orderId) {
-    size_t start = hashKey(orderId);
-
-    for (size_t step = 0; step < capacity_; ++step) {
-        size_t idx = (start + step) % capacity_;
-
-        if (table_[idx].state == SlotState::EMPTY) {
-            return false;
-        }
-        if (table_[idx].state == SlotState::OCCUPIED &&
-            table_[idx].data.orderId == orderId) {
-            table_[idx].state = SlotState::DELETED;
-            --count_;
-            ++tombstones_;
-            return true;
-        }
+    int index = findIndex(orderId);
+    if (index == -1) {
+        return false;
     }
-
-    return false;
+    table[index].state = DELETED;
+    size--;
+    tombstones++;
+    return true;
 }
 
-size_t HashTableStore::getCapacity() const {
-    return capacity_;
+int HashTableStore::getCapacity() {
+    return capacity;
 }
 
-size_t HashTableStore::getTombstoneCount() const {
-    return tombstones_;
+int HashTableStore::getTombstones() {
+    return tombstones;
 }
 
-double HashTableStore::getLoadFactor() const {
-    return static_cast<double>(count_) / static_cast<double>(capacity_);
+double HashTableStore::getLoadFactor() {
+    return (double)size / capacity;
 }
 
-size_t HashTableStore::size() const {
-    return count_;
+int HashTableStore::getSize() {
+    return size;
 }
 
-size_t HashTableStore::getMemoryBytes() const {
-    size_t bytes = capacity_ * sizeof(HashSlot);
-    for (size_t i = 0; i < capacity_; ++i) {
-        if (table_[i].state == SlotState::OCCUPIED) {
-            bytes += recordHeapBytes(table_[i].data);
+int HashTableStore::getMemoryBytes() {
+    int bytes = capacity * (int)sizeof(HashSlot);
+    for (int i = 0; i < capacity; i++) {
+        if (table[i].state == OCCUPIED) {
+            bytes += table[i].data.extraBytes();
         }
     }
     return bytes;
 }
 
-std::string HashTableStore::getName() const {
+string HashTableStore::getName() {
     return "HashTable";
 }

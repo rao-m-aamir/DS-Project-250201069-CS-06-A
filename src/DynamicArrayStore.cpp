@@ -1,91 +1,91 @@
 #include "DynamicArrayStore.h"
 
-DynamicArrayStore::DynamicArrayStore(size_t initialCapacity)
-    : data_(nullptr), count_(0), capacity_(0) {
-    if (initialCapacity > 0) {
-        data_ = new SalesRecord[initialCapacity];
-        capacity_ = initialCapacity;
-    }
+DynamicArrayStore::DynamicArrayStore() {
+    capacity = 16;
+    size = 0;
+    records = new SalesRecord[capacity];
 }
 
 DynamicArrayStore::~DynamicArrayStore() {
-    delete[] data_;
+    delete[] records;
 }
 
+// Make a new array twice as big, copy everything over, delete the old one.
 void DynamicArrayStore::grow() {
-    size_t newCapacity = (capacity_ == 0) ? 16 : capacity_ * 2;
-    SalesRecord* newData = new SalesRecord[newCapacity];
+    int newCapacity = capacity * 2;
+    SalesRecord* newRecords = new SalesRecord[newCapacity];
 
-    for (size_t i = 0; i < count_; ++i) {
-        newData[i] = data_[i];
+    for (int i = 0; i < size; i++) {
+        newRecords[i] = records[i];
     }
 
-    delete[] data_;
-    data_ = newData;
-    capacity_ = newCapacity;
+    delete[] records;
+    records = newRecords;
+    capacity = newCapacity;
 }
 
 void DynamicArrayStore::insert(const SalesRecord& rec) {
-    if (count_ == capacity_) {
+    if (size == capacity) {
         grow();
     }
-    data_[count_] = rec;
-    ++count_;
+    records[size] = rec;
+    size++;
 }
 
-const SalesRecord* DynamicArrayStore::findByOrderId(long long orderId) const {
-    for (size_t i = 0; i < count_; ++i) {
-        if (data_[i].orderId == orderId) {
-            return &data_[i];
+// Check every record one by one: O(N).
+SalesRecord* DynamicArrayStore::findByOrderId(long long orderId) {
+    for (int i = 0; i < size; i++) {
+        if (records[i].orderId == orderId) {
+            return &records[i];
         }
     }
-    return nullptr;
+    return NULL;
 }
 
-std::vector<SalesRecord> DynamicArrayStore::findByProfitRange(double minProfit, double maxProfit) const {
-    std::vector<SalesRecord> results;
-    for (size_t i = 0; i < count_; ++i) {
-        if (data_[i].totalProfit >= minProfit && data_[i].totalProfit <= maxProfit) {
-            results.push_back(data_[i]);
+vector<SalesRecord> DynamicArrayStore::findByProfitRange(double minProfit, double maxProfit) {
+    vector<SalesRecord> results;
+    for (int i = 0; i < size; i++) {
+        if (records[i].totalProfit >= minProfit && records[i].totalProfit <= maxProfit) {
+            results.push_back(records[i]);
         }
     }
     return results;
 }
 
 bool DynamicArrayStore::updateProfit(long long orderId, double newProfit) {
-    for (size_t i = 0; i < count_; ++i) {
-        if (data_[i].orderId == orderId) {
-            data_[i].totalProfit = newProfit;
-            return true;
-        }
+    SalesRecord* rec = findByOrderId(orderId);
+    if (rec == NULL) {
+        return false;
     }
-    return false;
+    rec->totalProfit = newProfit;
+    return true;
 }
 
 bool DynamicArrayStore::removeByOrderId(long long orderId) {
-    for (size_t i = 0; i < count_; ++i) {
-        if (data_[i].orderId == orderId) {
-            // Unsorted array: swap with the last element to delete in O(1) after finding it.
-            data_[i] = data_[count_ - 1];
-            --count_;
+    for (int i = 0; i < size; i++) {
+        if (records[i].orderId == orderId) {
+            // The array is not sorted, so move the last record into the empty spot.
+            // This is faster than shifting every record after i one step left.
+            records[i] = records[size - 1];
+            size--;
             return true;
         }
     }
     return false;
 }
 
-size_t DynamicArrayStore::size() const {
-    return count_;
+int DynamicArrayStore::getSize() {
+    return size;
 }
 
-size_t DynamicArrayStore::getMemoryBytes() const {
-    size_t bytes = capacity_ * sizeof(SalesRecord);
-    for (size_t i = 0; i < count_; ++i) {
-        bytes += recordHeapBytes(data_[i]);
+int DynamicArrayStore::getMemoryBytes() {
+    int bytes = capacity * (int)sizeof(SalesRecord);
+    for (int i = 0; i < size; i++) {
+        bytes += records[i].extraBytes();
     }
     return bytes;
 }
 
-std::string DynamicArrayStore::getName() const {
+string DynamicArrayStore::getName() {
     return "DynamicArray";
 }

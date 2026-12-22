@@ -1,41 +1,31 @@
 #ifndef BENCHMARK_H
 #define BENCHMARK_H
 
-#include "IDataStore.h"
-#include <cstddef>
-#include <string>
-#include <vector>
+#include "DataStore.h"
 
-struct BenchmarkResult {
-    std::string dsName;
-    size_t n;
+// Timings for one data structure at one size N.
+struct Result {
+    string name;
+    int n;
     double loadMs;
     double lookupMs;
     double rangeMs;
     double updateMs;
     double deleteMs;
-    double peakRamMB;
+    double ramMB;
 };
 
-class Benchmark {
-public:
-    // Runs identical workloads for all three data structures across
-    // N = 10000, 25000, 50000, 100000 (skipping sizes larger than dataset).
-    static std::vector<BenchmarkResult> runSuite(const std::string& csvPath,
-                                                 const std::string& outputCsvPath);
+// Current time in milliseconds. Subtract two values to get how long something took.
+double getTimeMs();
 
-    // Runs one benchmark for a given store type: "array", "avl", or "hash".
-    static BenchmarkResult runSingle(const std::string& storeType,
-                                     const std::string& csvPath,
-                                     size_t n,
-                                     const std::vector<SalesRecord>& referenceRecords);
+// Runs the same workload on one store with the first n records of the CSV.
+Result runBenchmark(DataStore& store, string csvPath, int n, vector<SalesRecord>& allRecords);
 
-    // Prints a simple summary table to the console.
-    static void printTable(const std::vector<BenchmarkResult>& results);
+// Runs all 3 stores for N = 10k, 25k, 50k, 100k, prints a table and saves it to outputPath.
+// Returns false if the CSV could not be loaded.
+bool runAllBenchmarks(string csvPath, string outputPath);
 
-    // Writes results to a CSV file.
-    static bool exportCsv(const std::vector<BenchmarkResult>& results,
-                          const std::string& outputCsvPath);
-};
+void printResults(vector<Result>& results);
+bool saveResults(vector<Result>& results, string outputPath);
 
-#endif // BENCHMARK_H
+#endif

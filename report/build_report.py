@@ -181,7 +181,7 @@ def main():
 
     story.append(Paragraph("2. Theoretical Complexity Analysis", styles["SecHead"]))
     story.append(Paragraph(
-        "All three implementations follow the same <code>IDataStore</code> interface with no STL associative "
+        "All three implementations follow the same <code>DataStore</code> interface with no STL associative "
         "or linked containers (<code>std::map</code>, <code>std::unordered_map</code>, <code>std::list</code>). "
         "<code>std::vector</code> is used only for CSV parsing buffers and query result lists. Because the AVL "
         "tree is keyed by <code>(totalProfit, orderId)</code> rather than <code>orderId</code> alone, any "
@@ -212,21 +212,21 @@ def main():
     story.append(Paragraph("3. System Architecture &amp; Implementation Details", styles["SecHead"]))
     story.append(Paragraph(
         "The codebase separates data storage, CSV ingestion, benchmarking, and CLI interaction cleanly under "
-        "<code>include/</code> and <code>src/</code>. A single abstract base class (<code>IDataStore</code>) "
+        "<code>include/</code> and <code>src/</code>. A single abstract base class (<code>DataStore</code>) "
         "exposes <code>insert</code>, <code>findByOrderId</code>, <code>findByProfitRange</code>, "
-        "<code>updateProfit</code>, <code>removeByOrderId</code>, <code>size</code>, <code>getMemoryBytes</code>, "
-        "and <code>getName</code>. All three stores disable copy construction and copy assignment "
-        "(<code>= delete</code>) and implement destructors to prevent shallow-copy double-frees and memory leaks.",
+        "<code>updateProfit</code>, <code>removeByOrderId</code>, <code>getSize</code>, <code>getMemoryBytes</code>, "
+        "and <code>getName</code>. Each store has a destructor that frees all of its heap memory "
+        "(the array, every tree node, or the slot table) so no memory is leaked.",
         styles["Body"],
     ))
 
     story.append(Paragraph("3.1 DynamicArrayStore (Baseline)", styles["SecHead"]))
     story.append(Paragraph(
-        "Stores records in a contiguous raw heap array (<code>SalesRecord* data_</code>) initialized to "
-        "capacity 16. Whenever <code>count_ == capacity_</code>, <code>grow()</code> allocates a buffer of "
-        "size <code>2 &times; capacity_</code>, copies existing elements, and frees the old array. Because "
+        "Stores records in a contiguous raw heap array (<code>SalesRecord* records</code>) initialized to "
+        "capacity 16. Whenever <code>size == capacity</code>, <code>grow()</code> allocates a buffer of "
+        "size <code>2 &times; capacity</code>, copies existing elements, and frees the old array. Because "
         "the array is unsorted, <code>removeByOrderId()</code> overwrites the matched slot with the last "
-        "element and decrements <code>count_</code> (swap-with-last), avoiding O(N) element shifting after "
+        "element and decrements <code>size</code> (swap-with-last), avoiding O(N) element shifting after "
         "the record is found.",
         styles["Body"],
     ))
@@ -239,20 +239,20 @@ def main():
         "occupies a unique position.",
         styles["Body"],
     ))
-    story.append(Paragraph("&bull; <b>Rotations:</b> <code>rebalance()</code> maintains |height(left) &minus; height(right)| &le; 1 after every insert and delete using textbook LL (single right), RR (single left), LR (left then right), and RL (right then left) rotations.", styles["BulletBody"]))
-    story.append(Paragraph("&bull; <b>Pruned Range Traversal:</b> <code>rangeCollect()</code> recurses left when <code>node.profit &ge; minProfit</code> and right when <code>node.profit &le; maxProfit</code>. Using non-strict inequalities ensures duplicate profits split across subtrees are never skipped.", styles["BulletBody"]))
+    story.append(Paragraph("&bull; <b>Rotations:</b> <code>balance()</code> maintains |height(left) &minus; height(right)| &le; 1 after every insert and delete using textbook LL (single right), RR (single left), LR (left then right), and RL (right then left) rotations.", styles["BulletBody"]))
+    story.append(Paragraph("&bull; <b>Pruned Range Traversal:</b> <code>collectRange()</code> recurses left when <code>node.profit &ge; minProfit</code> and right when <code>node.profit &le; maxProfit</code>. Using non-strict inequalities ensures duplicate profits split across subtrees are never skipped.", styles["BulletBody"]))
     story.append(Paragraph("&bull; <b>Key Updates &amp; Top-K:</b> <code>updateProfit()</code> never mutates a node's profit in place; it copies the record, deletes the old composite key, updates <code>totalProfit</code>, and re-inserts. <code>getTopK(k)</code> runs a reverse in-order traversal (right &rarr; root &rarr; left) in O(log N + K).", styles["BulletBody"]))
 
     story.append(Paragraph("3.3 HashTableStore (Open-Addressed Hash Table)", styles["SecHead"]))
     story.append(Paragraph(
         "Maintains a contiguous array of <code>HashSlot</code> entries keyed by <code>orderId</code>, where "
         "each slot carries a state flag: <code>EMPTY</code>, <code>OCCUPIED</code>, or <code>DELETED</code> "
-        "(tombstone). Keys are hashed using simple modulo hashing (<code>|orderId| % capacity_</code>) "
-        "to spread the random 9-digit order IDs evenly, with linear probing <code>(start + step) % capacity_</code> resolving collisions.",
+        "(tombstone). Keys are hashed using simple modulo hashing (<code>|orderId| % capacity</code>) "
+        "to spread the random 9-digit order IDs evenly, with linear probing <code>(index + 1) % capacity</code> resolving collisions.",
         styles["Body"],
     ))
     story.append(Paragraph("&bull; <b>Tombstones &amp; Deletion:</b> Marking removed entries <code>DELETED</code> preserves probe chains for keys inserted later in the same cluster. During <code>insert()</code>, the first encountered tombstone is remembered and reused after confirming the key is not already present further down the chain.", styles["BulletBody"]))
-    story.append(Paragraph("&bull; <b>Smart Rehashing:</b> Before inserting, the table checks <code>(count_ + tombstones_ + 1) / capacity_ &gt; 0.70</code>. If live entries alone exceed 55% of capacity, it doubles table capacity; otherwise, it rehashes at the <i>same</i> capacity purely to purge accumulated tombstones and prevent probe-chain degradation.", styles["BulletBody"]))
+    story.append(Paragraph("&bull; <b>Smart Rehashing:</b> Before inserting, the table checks <code>size + tombstones + 1 &gt; 0.70 &times; capacity</code>. If live entries alone exceed 55% of capacity, it doubles table capacity; otherwise, it rehashes at the <i>same</i> capacity purely to purge accumulated tombstones and prevent probe-chain degradation.", styles["BulletBody"]))
 
     story.append(Paragraph("3.4 Memory Accounting &amp; Correctness Verification", styles["SecHead"]))
     story.append(Paragraph(
@@ -272,7 +272,7 @@ def main():
         "<b>Hardware &amp; Software Environment:</b> 13th Gen Intel Core i5-1335U (10 cores / 12 threads), "
         "15.7 GB usable RAM (16 GB installed), Microsoft Windows 11 Pro, MSVC 14.51 (Visual Studio 18 Build "
         "Tools) compiled with <code>/std:c++17 /O2 /EHsc /W4</code> (zero warnings). Benchmarks were timed using "
-        "<code>std::chrono::high_resolution_clock</code> with a fixed linear congruential generator seed (<code>42</code>) so every "
+        "<code>std::chrono::steady_clock</code> with a fixed linear congruential generator seed (<code>42</code>) so every "
         "structure executed identical queries:",
         styles["Body"],
     ))

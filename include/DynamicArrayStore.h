@@ -1,33 +1,29 @@
 #ifndef DYNAMIC_ARRAY_STORE_H
 #define DYNAMIC_ARRAY_STORE_H
 
-#include "IDataStore.h"
+#include "DataStore.h"
 
-class DynamicArrayStore : public IDataStore {
-private:
-    SalesRecord* data_;
-    size_t count_;
-    size_t capacity_;
+// Unsorted array on the heap. When it is full, it doubles in size.
+class DynamicArrayStore : public DataStore {
+    SalesRecord* records;
+    int size;       // How many records are stored.
+    int capacity;   // How many records fit before the array must grow.
 
     void grow();
 
 public:
-    explicit DynamicArrayStore(size_t initialCapacity = 16);
-    ~DynamicArrayStore() override;
+    DynamicArrayStore();
+    ~DynamicArrayStore();
 
-    // Disable copying to prevent double-free of raw heap buffer.
-    DynamicArrayStore(const DynamicArrayStore&) = delete;
-    DynamicArrayStore& operator=(const DynamicArrayStore&) = delete;
+    void insert(const SalesRecord& rec);
+    SalesRecord* findByOrderId(long long orderId);
+    vector<SalesRecord> findByProfitRange(double minProfit, double maxProfit);
+    bool updateProfit(long long orderId, double newProfit);
+    bool removeByOrderId(long long orderId);
 
-    void insert(const SalesRecord& rec) override;
-    const SalesRecord* findByOrderId(long long orderId) const override;
-    std::vector<SalesRecord> findByProfitRange(double minProfit, double maxProfit) const override;
-    bool updateProfit(long long orderId, double newProfit) override;
-    bool removeByOrderId(long long orderId) override;
-
-    size_t size() const override;
-    size_t getMemoryBytes() const override;
-    std::string getName() const override;
+    int getSize();
+    int getMemoryBytes();
+    string getName();
 };
 
-#endif // DYNAMIC_ARRAY_STORE_H
+#endif
