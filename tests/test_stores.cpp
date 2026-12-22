@@ -5,14 +5,15 @@
 
 #include <cassert>
 #include <iostream>
-#include <string>
-#include <vector>
+using namespace std;
 
-static SalesRecord makeRecord(long long id, double profit, const std::string& item = "Snacks") {
+// assert(condition) stops the program with an error message if the condition is false.
+
+SalesRecord makeRecord(long long id, double profit) {
     SalesRecord r;
     r.orderId = id;
     r.region = "Asia";
-    r.itemType = item;
+    r.itemType = "Snacks";
     r.salesChannel = "Online";
     r.unitsSold = 10;
     r.unitPrice = 20.0;
@@ -21,133 +22,134 @@ static SalesRecord makeRecord(long long id, double profit, const std::string& it
     return r;
 }
 
-static std::vector<long long> sortedIds(const std::vector<SalesRecord>& recs) {
-    std::vector<long long> ids;
-    for (size_t i = 0; i < recs.size(); ++i) {
-        ids.push_back(recs[i].orderId);
+// Returns the order IDs of the records, sorted from smallest to largest (selection sort).
+// The stores return records in different orders, so we sort before comparing.
+vector<long long> sortedIds(vector<SalesRecord> records) {
+    vector<long long> ids;
+    for (int i = 0; i < (int)records.size(); i++) {
+        ids.push_back(records[i].orderId);
     }
-    // Simple selection sort (no extra library needed).
-    for (size_t i = 0; i < ids.size(); ++i) {
-        size_t minIdx = i;
-        for (size_t j = i + 1; j < ids.size(); ++j) {
-            if (ids[j] < ids[minIdx]) {
-                minIdx = j;
+    for (int i = 0; i < (int)ids.size(); i++) {
+        int minIndex = i;
+        for (int j = i + 1; j < (int)ids.size(); j++) {
+            if (ids[j] < ids[minIndex]) {
+                minIndex = j;
             }
         }
         long long temp = ids[i];
-        ids[i] = ids[minIdx];
-        ids[minIdx] = temp;
+        ids[i] = ids[minIndex];
+        ids[minIndex] = temp;
     }
     return ids;
 }
 
-static void testStoreBasicOperations(IDataStore& store) {
-    // Empty store checks.
-    assert(store.size() == 0);
-    assert(store.findByOrderId(1) == nullptr);
+// The same checks run on all 3 stores.
+void testBasicOperations(DataStore& store) {
+    // Empty store.
+    assert(store.getSize() == 0);
+    assert(store.findByOrderId(1) == NULL);
     assert(store.updateProfit(1, 50.0) == false);
     assert(store.removeByOrderId(1) == false);
     assert(store.findByProfitRange(0.0, 100.0).empty());
 
-    // Insert records including duplicate profits.
+    // Insert records. 101, 103 and 104 have the same profit.
     store.insert(makeRecord(101, 500.0));
     store.insert(makeRecord(102, 100.0));
-    store.insert(makeRecord(103, 500.0)); // Duplicate profit!
-    store.insert(makeRecord(104, 500.0)); // Duplicate profit!
+    store.insert(makeRecord(103, 500.0));
+    store.insert(makeRecord(104, 500.0));
     store.insert(makeRecord(105, 900.0));
     store.insert(makeRecord(106, 250.0));
-    assert(store.size() == 6);
+    assert(store.getSize() == 6);
 
-    // Exact ID lookups (hits & miss).
-    const SalesRecord* found = store.findByOrderId(103);
-    assert(found != nullptr && found->totalProfit == 500.0);
-    assert(store.findByOrderId(999) == nullptr);
+    // Lookup by ID.
+    SalesRecord* found = store.findByOrderId(103);
+    assert(found != NULL && found->totalProfit == 500.0);
+    assert(store.findByOrderId(999) == NULL);
 
-    // Profit-range query must capture ALL duplicates at exact boundary.
-    auto rangeExact = store.findByProfitRange(500.0, 500.0);
-    auto exactIds = sortedIds(rangeExact);
-    assert((exactIds == std::vector<long long>{101, 103, 104}));
+    // A range of exactly 500 to 500 must return all 3 records with profit 500.
+    vector<long long> expected = {101, 103, 104};
+    assert(sortedIds(store.findByProfitRange(500.0, 500.0)) == expected);
 
-    auto rangeMid = store.findByProfitRange(150.0, 600.0);
-    auto midIds = sortedIds(rangeMid);
-    assert((midIds == std::vector<long long>{101, 103, 104, 106}));
+    expected = {101, 103, 104, 106};
+    assert(sortedIds(store.findByProfitRange(150.0, 600.0)) == expected);
 
-    // Update profit (changes AVL key position!).
+    // Update profit (in the AVL tree this moves the record to a new place).
     assert(store.updateProfit(102, 750.0) == true);
     assert(store.updateProfit(999, 750.0) == false);
     assert(store.findByOrderId(102)->totalProfit == 750.0);
-    assert(sortedIds(store.findByProfitRange(700.0, 1000.0)) ==
-           (std::vector<long long>{102, 105}));
+    expected = {102, 105};
+    assert(sortedIds(store.findByProfitRange(700.0, 1000.0)) == expected);
 
-    // Delete & verify.
+    // Delete.
     assert(store.removeByOrderId(103) == true);
     assert(store.removeByOrderId(103) == false);
-    assert(store.size() == 5);
-    assert(store.findByOrderId(103) == nullptr);
-    assert(sortedIds(store.findByProfitRange(500.0, 500.0)) ==
-           (std::vector<long long>{101, 104}));
+    assert(store.getSize() == 5);
+    assert(store.findByOrderId(103) == NULL);
+    expected = {101, 104};
+    assert(sortedIds(store.findByProfitRange(500.0, 500.0)) == expected);
 
-    // Re-insert deleted ID.
+    // Insert the deleted ID again.
     store.insert(makeRecord(103, 550.0));
-    assert(store.size() == 6);
+    assert(store.getSize() == 6);
     assert(store.findByOrderId(103)->totalProfit == 550.0);
     assert(store.getMemoryBytes() > 0);
 }
 
-static void testCrossStoreAgreementOnSampleCsv() {
-    std::vector<SalesRecord> records;
-    size_t loaded = CSVLoader::loadToVector("data_scripts/sample_100_rows.csv", records);
+// Load the 100-row sample into all 3 stores and check they give the same answers.
+void testSameResultsOnSampleCsv() {
+    vector<SalesRecord> records;
+    int loaded = loadCSV("data_scripts/sample_100_rows.csv", records, 0);
     assert(loaded == 100);
 
     DynamicArrayStore arr;
     AVLTreeStore avl;
     HashTableStore hash;
-
-    for (const auto& rec : records) {
-        arr.insert(rec);
-        avl.insert(rec);
-        hash.insert(rec);
+    for (int i = 0; i < loaded; i++) {
+        arr.insert(records[i]);
+        avl.insert(records[i]);
+        hash.insert(records[i]);
     }
+    assert(arr.getSize() == 100 && avl.getSize() == 100 && hash.getSize() == 100);
 
-    assert(arr.size() == 100 && avl.size() == 100 && hash.size() == 100);
-
-    auto arrRange = sortedIds(arr.findByProfitRange(100000.0, 500000.0));
-    auto avlRange = sortedIds(avl.findByProfitRange(100000.0, 500000.0));
-    auto hashRange = sortedIds(hash.findByProfitRange(100000.0, 500000.0));
+    vector<long long> arrRange = sortedIds(arr.findByProfitRange(100000.0, 500000.0));
+    vector<long long> avlRange = sortedIds(avl.findByProfitRange(100000.0, 500000.0));
+    vector<long long> hashRange = sortedIds(hash.findByProfitRange(100000.0, 500000.0));
     assert(arrRange == avlRange);
     assert(avlRange == hashRange);
 
-    auto top5 = avl.getTopK(5);
+    // Top 5 must come out from highest to lowest profit.
+    vector<SalesRecord> top5 = avl.getTopK(5);
     assert(top5.size() == 5);
-    for (size_t i = 1; i < top5.size(); ++i) {
+    for (int i = 1; i < 5; i++) {
         assert(top5[i - 1].totalProfit >= top5[i].totalProfit);
     }
 
-    // Stress tombstones and rehashing in HashTableStore.
-    for (size_t i = 0; i < 60; ++i) {
+    // Delete and re-insert 60 records to create tombstones and force a rehash.
+    for (int i = 0; i < 60; i++) {
         assert(hash.removeByOrderId(records[i].orderId) == true);
         hash.insert(records[i]);
     }
-    assert(hash.size() == 100);
-    for (const auto& rec : records) {
-        assert(hash.findByOrderId(rec.orderId) != nullptr);
+    assert(hash.getSize() == 100);
+    for (int i = 0; i < loaded; i++) {
+        assert(hash.findByOrderId(records[i].orderId) != NULL);
     }
 }
 
-static void testAvlBalanceAndHashRehash() {
+void testAvlBalanceAndHashRehash() {
     AVLTreeStore avl;
-    HashTableStore hash(16);
+    HashTableStore hash;
 
-    // Strictly ascending profits trigger repeated RR/RL rotations in AVL.
-    for (long long i = 1; i <= 500; ++i) {
-        SalesRecord r = makeRecord(1000 + i, static_cast<double>(i * 10));
+    // Profits in increasing order would make a plain BST a straight line.
+    // The AVL tree must rotate to stay short.
+    for (int i = 1; i <= 500; i++) {
+        SalesRecord r = makeRecord(1000 + i, i * 10.0);
         avl.insert(r);
         hash.insert(r);
     }
 
-    assert(avl.size() == 500);
-    assert(avl.getTreeHeight() <= 13); // Theoretical AVL max height for 500 nodes is ~12.
-    assert(hash.size() == 500);
+    assert(avl.getSize() == 500);
+    assert(avl.getTreeHeight() <= 13); // An AVL tree with 500 nodes is at most about 12 levels tall.
+    assert(hash.getSize() == 500);
     assert(hash.getCapacity() > 500);
     assert(hash.getLoadFactor() <= 0.70);
 }
@@ -157,12 +159,12 @@ int main() {
     AVLTreeStore avl;
     HashTableStore hash;
 
-    testStoreBasicOperations(arr);
-    testStoreBasicOperations(avl);
-    testStoreBasicOperations(hash);
-    testCrossStoreAgreementOnSampleCsv();
+    testBasicOperations(arr);
+    testBasicOperations(avl);
+    testBasicOperations(hash);
+    testSameResultsOnSampleCsv();
     testAvlBalanceAndHashRehash();
 
-    std::cout << "ALL TESTS PASSED!" << std::endl;
+    cout << "ALL TESTS PASSED!" << endl;
     return 0;
 }

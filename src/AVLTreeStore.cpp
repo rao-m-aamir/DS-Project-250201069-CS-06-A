@@ -1,298 +1,295 @@
 #include "AVLTreeStore.h"
 
-static int maxInt(int a, int b) {
-    return (a > b) ? a : b;
+AVLTreeStore::AVLTreeStore() {
+    root = NULL;
+    size = 0;
 }
-
-AVLTreeStore::AVLTreeStore() : root_(nullptr), count_(0) {}
 
 AVLTreeStore::~AVLTreeStore() {
-    destroyTree(root_);
+    deleteTree(root);
 }
 
-void AVLTreeStore::destroyTree(AVLNode* node) {
-    if (!node) {
+void AVLTreeStore::deleteTree(AVLNode* node) {
+    if (node == NULL) {
         return;
     }
-    destroyTree(node->left);
-    destroyTree(node->right);
+    deleteTree(node->left);
+    deleteTree(node->right);
     delete node;
 }
 
-int AVLTreeStore::compareKey(double profitA, long long idA,
-                             double profitB, long long idB) {
-    if (profitA < profitB) return -1;
-    if (profitA > profitB) return 1;
-    if (idA < idB) return -1;
-    if (idA > idB) return 1;
-    return 0;
+bool AVLTreeStore::isLess(double profitA, long long idA, double profitB, long long idB) {
+    if (profitA != profitB) {
+        return profitA < profitB;
+    }
+    return idA < idB;
 }
 
-int AVLTreeStore::nodeHeight(const AVLNode* node) {
-    return node ? node->height : 0;
+// ---------- Height and balance ----------
+
+int AVLTreeStore::height(AVLNode* node) {
+    if (node == NULL) {
+        return 0;
+    }
+    return node->height;
 }
 
 void AVLTreeStore::updateHeight(AVLNode* node) {
-    if (node) {
-        node->height = 1 + maxInt(nodeHeight(node->left), nodeHeight(node->right));
+    int leftHeight = height(node->left);
+    int rightHeight = height(node->right);
+    if (leftHeight > rightHeight) {
+        node->height = leftHeight + 1;
+    } else {
+        node->height = rightHeight + 1;
     }
 }
 
-int AVLTreeStore::balanceFactor(const AVLNode* node) {
-    return node ? (nodeHeight(node->left) - nodeHeight(node->right)) : 0;
+// Positive = left side is taller, negative = right side is taller.
+int AVLTreeStore::getBalance(AVLNode* node) {
+    if (node == NULL) {
+        return 0;
+    }
+    return height(node->left) - height(node->right);
 }
 
-AVLNode* AVLTreeStore::rotateRight(AVLNode* y) {
-    AVLNode* x = y->left;
-    AVLNode* t2 = x->right;
+// The left child moves up and becomes the new root of this part of the tree.
+// Its old right child (middle) becomes the left child of node.
+AVLNode* AVLTreeStore::rotateRight(AVLNode* node) {
+    AVLNode* newRoot = node->left;
+    AVLNode* middle = newRoot->right;
 
-    // Perform rotation.
-    x->right = y;
-    y->left = t2;
+    newRoot->right = node;
+    node->left = middle;
 
-    // Update heights bottom-up.
-    updateHeight(y);
-    updateHeight(x);
-
-    return x;
-}
-
-AVLNode* AVLTreeStore::rotateLeft(AVLNode* x) {
-    AVLNode* y = x->right;
-    AVLNode* t2 = y->left;
-
-    // Perform rotation.
-    y->left = x;
-    x->right = t2;
-
-    // Update heights bottom-up.
-    updateHeight(x);
-    updateHeight(y);
-
-    return y;
-}
-
-AVLNode* AVLTreeStore::rebalance(AVLNode* node) {
     updateHeight(node);
-    int bf = balanceFactor(node);
+    updateHeight(newRoot);
+    return newRoot;
+}
 
-    // Left-heavy cases.
-    if (bf > 1) {
-        if (balanceFactor(node->left) < 0) {
-            node->left = rotateLeft(node->left); // LR case
+// The right child moves up and becomes the new root of this part of the tree.
+// Its old left child (middle) becomes the right child of node.
+AVLNode* AVLTreeStore::rotateLeft(AVLNode* node) {
+    AVLNode* newRoot = node->right;
+    AVLNode* middle = newRoot->left;
+
+    newRoot->left = node;
+    node->right = middle;
+
+    updateHeight(node);
+    updateHeight(newRoot);
+    return newRoot;
+}
+
+// Fixes the node if one side is more than 1 level taller than the other.
+AVLNode* AVLTreeStore::balance(AVLNode* node) {
+    updateHeight(node);
+    int bal = getBalance(node);
+
+    // Left side too tall.
+    if (bal > 1) {
+        if (getBalance(node->left) < 0) {
+            node->left = rotateLeft(node->left);   // LR case
         }
-        return rotateRight(node); // LL case
+        return rotateRight(node);                  // LL case
     }
 
-    // Right-heavy cases.
-    if (bf < -1) {
-        if (balanceFactor(node->right) > 0) {
+    // Right side too tall.
+    if (bal < -1) {
+        if (getBalance(node->right) > 0) {
             node->right = rotateRight(node->right); // RL case
         }
-        return rotateLeft(node); // RR case
+        return rotateLeft(node);                    // RR case
     }
 
     return node;
 }
 
-AVLNode* AVLTreeStore::insertNode(AVLNode* node, const SalesRecord& rec, bool& inserted) {
-    if (!node) {
-        inserted = true;
-        return new AVLNode(rec);
+// ---------- Insert and remove ----------
+
+AVLNode* AVLTreeStore::insertNode(AVLNode* node, const SalesRecord& rec) {
+    if (node == NULL) {
+        AVLNode* newNode = new AVLNode;
+        newNode->data = rec;
+        newNode->left = NULL;
+        newNode->right = NULL;
+        newNode->height = 1;
+        size++;
+        return newNode;
     }
 
-    int cmp = compareKey(rec.totalProfit, rec.orderId,
-                         node->data.totalProfit, node->data.orderId);
-    if (cmp < 0) {
-        node->left = insertNode(node->left, rec, inserted);
-    } else if (cmp > 0) {
-        node->right = insertNode(node->right, rec, inserted);
+    if (isLess(rec.totalProfit, rec.orderId, node->data.totalProfit, node->data.orderId)) {
+        node->left = insertNode(node->left, rec);
+    } else if (isLess(node->data.totalProfit, node->data.orderId, rec.totalProfit, rec.orderId)) {
+        node->right = insertNode(node->right, rec);
     } else {
-        // Exact same (profit, orderId) already present: update payload.
+        // Same profit and same orderId: just replace the data.
         node->data = rec;
-        inserted = false;
         return node;
     }
 
-    return rebalance(node);
+    return balance(node);
 }
 
-AVLNode* AVLTreeStore::findMinNode(AVLNode* node) {
-    while (node && node->left) {
+AVLNode* AVLTreeStore::findMin(AVLNode* node) {
+    while (node->left != NULL) {
         node = node->left;
     }
     return node;
 }
 
-AVLNode* AVLTreeStore::removeByKey(AVLNode* node, double profit, long long orderId, bool& removed) {
-    if (!node) {
-        return nullptr;
+AVLNode* AVLTreeStore::removeNode(AVLNode* node, double profit, long long orderId) {
+    if (node == NULL) {
+        return NULL;
     }
 
-    int cmp = compareKey(profit, orderId, node->data.totalProfit, node->data.orderId);
-    if (cmp < 0) {
-        node->left = removeByKey(node->left, profit, orderId, removed);
-    } else if (cmp > 0) {
-        node->right = removeByKey(node->right, profit, orderId, removed);
+    if (isLess(profit, orderId, node->data.totalProfit, node->data.orderId)) {
+        node->left = removeNode(node->left, profit, orderId);
+    } else if (isLess(node->data.totalProfit, node->data.orderId, profit, orderId)) {
+        node->right = removeNode(node->right, profit, orderId);
     } else {
-        removed = true;
-
-        // Case 1: 0 or 1 child.
-        if (!node->left || !node->right) {
-            AVLNode* child = node->left ? node->left : node->right;
+        // Found it. Case 1: zero or one child, replace the node with its child.
+        if (node->left == NULL || node->right == NULL) {
+            AVLNode* child = node->left;
+            if (child == NULL) {
+                child = node->right;
+            }
             delete node;
+            size--;
             return child;
         }
 
-        // Case 2: 2 children — copy in-order successor and delete it from right subtree.
-        AVLNode* successor = findMinNode(node->right);
-        node->data = successor->data;
-        bool dummyRemoved = false;
-        node->right = removeByKey(node->right,
-                                  successor->data.totalProfit,
-                                  successor->data.orderId,
-                                  dummyRemoved);
+        // Case 2: two children. Copy the smallest record of the right side
+        // into this node, then remove that record from the right side.
+        AVLNode* next = findMin(node->right);
+        node->data = next->data;
+        node->right = removeNode(node->right, next->data.totalProfit, next->data.orderId);
     }
 
-    return rebalance(node);
+    return balance(node);
 }
 
-AVLNode* AVLTreeStore::findNodeByOrderId(AVLNode* node, long long orderId) const {
-    if (!node) {
-        return nullptr;
+// ---------- Searching ----------
+
+// The tree is sorted by profit, not by orderId, so we must visit every node: O(N).
+AVLNode* AVLTreeStore::searchById(AVLNode* node, long long orderId) {
+    if (node == NULL) {
+        return NULL;
     }
     if (node->data.orderId == orderId) {
         return node;
     }
 
-    AVLNode* foundLeft = findNodeByOrderId(node->left, orderId);
-    if (foundLeft) {
-        return foundLeft;
+    AVLNode* found = searchById(node->left, orderId);
+    if (found != NULL) {
+        return found;
     }
-    return findNodeByOrderId(node->right, orderId);
+    return searchById(node->right, orderId);
 }
 
-void AVLTreeStore::rangeCollect(const AVLNode* node, double minProfit, double maxProfit,
-                                std::vector<SalesRecord>& results) const {
-    if (!node) {
+// Only goes into a side of the tree if it can contain profits in the range.
+void AVLTreeStore::collectRange(AVLNode* node, double minProfit, double maxProfit, vector<SalesRecord>& results) {
+    if (node == NULL) {
         return;
     }
 
-    // Use >= and <= so duplicate profit values in either subtree are never skipped.
+    // >= and <= (not > and <) so equal profits on either side are not missed.
     if (node->data.totalProfit >= minProfit) {
-        rangeCollect(node->left, minProfit, maxProfit, results);
+        collectRange(node->left, minProfit, maxProfit, results);
     }
     if (node->data.totalProfit >= minProfit && node->data.totalProfit <= maxProfit) {
         results.push_back(node->data);
     }
     if (node->data.totalProfit <= maxProfit) {
-        rangeCollect(node->right, minProfit, maxProfit, results);
+        collectRange(node->right, minProfit, maxProfit, results);
     }
 }
 
-void AVLTreeStore::collectTopK(const AVLNode* node, size_t k,
-                               std::vector<SalesRecord>& results) const {
-    if (!node || results.size() >= k) {
+// Visits right -> node -> left, which gives profits from highest to lowest.
+void AVLTreeStore::collectTopK(AVLNode* node, int k, vector<SalesRecord>& results) {
+    if (node == NULL || (int)results.size() >= k) {
         return;
     }
-    // Reverse in-order traversal: right -> root -> left gives descending profit.
     collectTopK(node->right, k, results);
-    if (results.size() < k) {
+    if ((int)results.size() < k) {
         results.push_back(node->data);
     }
     collectTopK(node->left, k, results);
 }
 
-size_t AVLTreeStore::sumStringHeapBytes(const AVLNode* node) const {
-    if (!node) {
+int AVLTreeStore::countStringBytes(AVLNode* node) {
+    if (node == NULL) {
         return 0;
     }
-    return recordHeapBytes(node->data) +
-           sumStringHeapBytes(node->left) +
-           sumStringHeapBytes(node->right);
+    return node->data.extraBytes() + countStringBytes(node->left) + countStringBytes(node->right);
 }
+
+// ---------- Public functions ----------
 
 void AVLTreeStore::insert(const SalesRecord& rec) {
-    bool inserted = false;
-    root_ = insertNode(root_, rec, inserted);
-    if (inserted) {
-        ++count_;
+    root = insertNode(root, rec);
+}
+
+SalesRecord* AVLTreeStore::findByOrderId(long long orderId) {
+    AVLNode* node = searchById(root, orderId);
+    if (node == NULL) {
+        return NULL;
     }
+    return &node->data;
 }
 
-const SalesRecord* AVLTreeStore::findByOrderId(long long orderId) const {
-    // O(N) scan because the tree is keyed by totalProfit, not orderId.
-    AVLNode* node = findNodeByOrderId(root_, orderId);
-    return node ? &node->data : nullptr;
-}
-
-std::vector<SalesRecord> AVLTreeStore::findByProfitRange(double minProfit, double maxProfit) const {
-    std::vector<SalesRecord> results;
+vector<SalesRecord> AVLTreeStore::findByProfitRange(double minProfit, double maxProfit) {
+    vector<SalesRecord> results;
     if (minProfit <= maxProfit) {
-        rangeCollect(root_, minProfit, maxProfit, results);
+        collectRange(root, minProfit, maxProfit, results);
     }
     return results;
 }
 
+// Profit is the sort key, so changing it in place would break the tree order.
+// Instead: remove the old record, change the profit, insert it again.
 bool AVLTreeStore::updateProfit(long long orderId, double newProfit) {
-    // Locate node by orderId (O(N)), then delete and re-insert to preserve BST ordering (O(log N)).
-    AVLNode* target = findNodeByOrderId(root_, orderId);
-    if (!target) {
+    AVLNode* node = searchById(root, orderId);
+    if (node == NULL) {
         return false;
     }
-
-    SalesRecord updated = target->data;
-    double oldProfit = updated.totalProfit;
-    if (oldProfit == newProfit) {
+    if (node->data.totalProfit == newProfit) {
         return true;
     }
 
-    bool removed = false;
-    root_ = removeByKey(root_, oldProfit, orderId, removed);
-    if (removed) {
-        --count_;
-    }
-
+    SalesRecord updated = node->data;
+    root = removeNode(root, updated.totalProfit, orderId);
     updated.totalProfit = newProfit;
-    insert(updated);
+    root = insertNode(root, updated);
     return true;
 }
 
 bool AVLTreeStore::removeByOrderId(long long orderId) {
-    // Locate node by orderId (O(N)), then remove by composite key and rebalance (O(log N)).
-    AVLNode* target = findNodeByOrderId(root_, orderId);
-    if (!target) {
+    AVLNode* node = searchById(root, orderId);
+    if (node == NULL) {
         return false;
     }
-
-    bool removed = false;
-    root_ = removeByKey(root_, target->data.totalProfit, orderId, removed);
-    if (removed) {
-        --count_;
-        return true;
-    }
-    return false;
+    root = removeNode(root, node->data.totalProfit, orderId);
+    return true;
 }
 
-std::vector<SalesRecord> AVLTreeStore::getTopK(size_t k) const {
-    std::vector<SalesRecord> results;
-    results.reserve(k);
-    collectTopK(root_, k, results);
+vector<SalesRecord> AVLTreeStore::getTopK(int k) {
+    vector<SalesRecord> results;
+    collectTopK(root, k, results);
     return results;
 }
 
-int AVLTreeStore::getTreeHeight() const {
-    return nodeHeight(root_);
+int AVLTreeStore::getTreeHeight() {
+    return height(root);
 }
 
-size_t AVLTreeStore::size() const {
-    return count_;
+int AVLTreeStore::getSize() {
+    return size;
 }
 
-size_t AVLTreeStore::getMemoryBytes() const {
-    return (count_ * sizeof(AVLNode)) + sumStringHeapBytes(root_);
+int AVLTreeStore::getMemoryBytes() {
+    return size * (int)sizeof(AVLNode) + countStringBytes(root);
 }
 
-std::string AVLTreeStore::getName() const {
+string AVLTreeStore::getName() {
     return "AVLTree";
 }

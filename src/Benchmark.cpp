@@ -10,256 +10,208 @@
 #include <iomanip>
 #include <iostream>
 
-// Simple pseudo-random number generator (same sequence on every computer).
-static unsigned long long nextRandom(unsigned long long& state) {
-    state = (state * 48271ULL) % 2147483647ULL;
-    return state;
+double getTimeMs() {
+    return chrono::duration<double, milli>(chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-static size_t randomIndex(unsigned long long& state, size_t maxExclusive) {
-    return static_cast<size_t>(nextRandom(state) % maxExclusive);
+// ---------- Random numbers ----------
+// A simple random number generator. It always gives the same numbers for the
+// same starting seed, so every data structure gets exactly the same queries.
+
+long long seed = 42;
+
+long long nextRandom() {
+    seed = (seed * 48271) % 2147483647;
+    return seed;
 }
 
-static double randomDouble(unsigned long long& state, double low, double high) {
-    double fraction = static_cast<double>(nextRandom(state)) / 2147483647.0;
+// Random whole number from 0 to max - 1.
+int randomIndex(int max) {
+    return (int)(nextRandom() % max);
+}
+
+// Random decimal number between low and high.
+double randomDouble(double low, double high) {
+    double fraction = (double)nextRandom() / 2147483647.0;
     return low + fraction * (high - low);
 }
 
-static double elapsedMs(std::chrono::high_resolution_clock::time_point start,
-                        std::chrono::high_resolution_clock::time_point end) {
-    long long us = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-    return static_cast<double>(us) / 1000.0;
-}
+// ---------- One benchmark run ----------
 
-static IDataStore* createStore(const std::string& storeType) {
-    if (storeType == "array") {
-        return new DynamicArrayStore();
-    }
-    if (storeType == "avl") {
-        return new AVLTreeStore();
-    }
-    return new HashTableStore();
-}
+Result runBenchmark(DataStore& store, string csvPath, int n, vector<SalesRecord>& allRecords) {
+    Result result;
+    result.name = store.getName();
 
-BenchmarkResult Benchmark::runSingle(const std::string& storeType,
-                                     const std::string& csvPath,
-                                     size_t n,
-                                     const std::vector<SalesRecord>& referenceRecords) {
-    BenchmarkResult res;
-    res.n = n;
-    res.loadMs = 0.0;
-    res.lookupMs = 0.0;
-    res.rangeMs = 0.0;
-    res.updateMs = 0.0;
-    res.deleteMs = 0.0;
-    res.peakRamMB = 0.0;
+    seed = 42;
 
-    IDataStore* store = createStore(storeType);
-    res.dsName = store->getName();
-
-    // Fixed seed so every data structure gets the exact same queries.
-    unsigned long long seed = 42;
-
-    // Prepare 4,000 exact ID lookups (2,000 hits + 2,000 misses).
-    const size_t lookupCount = 4000;
-    std::vector<long long> lookupIds;
-    for (size_t i = 0; i < lookupCount / 2; ++i) {
-        size_t idx = randomIndex(seed, n);
-        lookupIds.push_back(referenceRecords[idx].orderId);
-        lookupIds.push_back(-100000000LL - static_cast<long long>(i));
+    // Prepare 4,000 lookups: 2,000 IDs that exist and 2,000 that do not.
+    vector<long long> lookupIds;
+    for (int i = 0; i < 2000; i++) {
+        lookupIds.push_back(allRecords[randomIndex(n)].orderId);
+        lookupIds.push_back(-100000000LL - i);
     }
 
-    // Find min and max profit in the first N records.
-    double minP = referenceRecords[0].totalProfit;
-    double maxP = referenceRecords[0].totalProfit;
-    for (size_t i = 1; i < n; ++i) {
-        if (referenceRecords[i].totalProfit < minP) minP = referenceRecords[i].totalProfit;
-        if (referenceRecords[i].totalProfit > maxP) maxP = referenceRecords[i].totalProfit;
+    // Find the smallest and largest profit in the first n records.
+    double minProfit = allRecords[0].totalProfit;
+    double maxProfit = allRecords[0].totalProfit;
+    for (int i = 1; i < n; i++) {
+        if (allRecords[i].totalProfit < minProfit) minProfit = allRecords[i].totalProfit;
+        if (allRecords[i].totalProfit > maxProfit) maxProfit = allRecords[i].totalProfit;
     }
 
-    // Prepare 2,000 profit-range queries (window width between $500 and $20,000).
-    const size_t rangeCount = 2000;
-    std::vector<double> rangeLow;
-    std::vector<double> rangeHigh;
-    for (size_t i = 0; i < rangeCount; ++i) {
-        double lo = randomDouble(seed, minP, maxP);
-        double width = randomDouble(seed, 500.0, 20000.0);
-        rangeLow.push_back(lo);
-        rangeHigh.push_back(lo + width);
+    // Prepare 2,000 profit ranges, each between $500 and $20,000 wide.
+    double rangeLow[2000];
+    double rangeHigh[2000];
+    for (int i = 0; i < 2000; i++) {
+        rangeLow[i] = randomDouble(minProfit, maxProfit);
+        rangeHigh[i] = rangeLow[i] + randomDouble(500.0, 20000.0);
     }
 
     // Prepare 2,000 profit updates.
-    const size_t updateCount = 2000;
-    std::vector<long long> updateIds;
-    std::vector<double> newProfits;
-    for (size_t i = 0; i < updateCount; ++i) {
-        size_t idx = randomIndex(seed, n);
-        updateIds.push_back(referenceRecords[idx].orderId);
-        newProfits.push_back(randomDouble(seed, minP, maxP));
+    long long updateIds[2000];
+    double newProfits[2000];
+    for (int i = 0; i < 2000; i++) {
+        updateIds[i] = allRecords[randomIndex(n)].orderId;
+        newProfits[i] = randomDouble(minProfit, maxProfit);
     }
 
-    // Prepare 2,000 delete + re-insert records.
-    const size_t deleteCount = 2000;
-    std::vector<SalesRecord> deleteRecords;
-    for (size_t i = 0; i < deleteCount; ++i) {
-        size_t idx = randomIndex(seed, n);
-        deleteRecords.push_back(referenceRecords[idx]);
+    // Prepare 2,000 records to delete and insert again.
+    vector<SalesRecord> deleteRecords;
+    for (int i = 0; i < 2000; i++) {
+        deleteRecords.push_back(allRecords[randomIndex(n)]);
     }
 
-    // 1. Bulk Load (parse CSV and insert N records).
-    auto t0 = std::chrono::high_resolution_clock::now();
-    size_t loaded = CSVLoader::loadIntoStore(csvPath, *store, n);
-    auto t1 = std::chrono::high_resolution_clock::now();
-    res.loadMs = elapsedMs(t0, t1);
-    res.n = loaded;
-    res.peakRamMB = static_cast<double>(store->getMemoryBytes()) / (1024.0 * 1024.0);
+    // 1. Load: read the CSV and insert n records.
+    double start = getTimeMs();
+    result.n = loadCSVIntoStore(csvPath, store, n);
+    result.loadMs = getTimeMs() - start;
+    result.ramMB = store.getMemoryBytes() / (1024.0 * 1024.0);
 
-    // Keeps compiler from skipping timed calls.
-    volatile size_t checkCount = 0;
+    // 2. 4,000 lookups by Order ID.
+    start = getTimeMs();
+    for (int i = 0; i < 4000; i++) {
+        store.findByOrderId(lookupIds[i]);
+    }
+    result.lookupMs = getTimeMs() - start;
 
-    // 2. 4,000 Exact Order ID Lookups.
-    t0 = std::chrono::high_resolution_clock::now();
-    for (size_t i = 0; i < lookupIds.size(); ++i) {
-        const SalesRecord* found = store->findByOrderId(lookupIds[i]);
-        if (found != nullptr) {
-            checkCount = checkCount + 1;
+    // 3. 2,000 profit-range queries.
+    start = getTimeMs();
+    for (int i = 0; i < 2000; i++) {
+        store.findByProfitRange(rangeLow[i], rangeHigh[i]);
+    }
+    result.rangeMs = getTimeMs() - start;
+
+    // 4. 2,000 profit updates.
+    start = getTimeMs();
+    for (int i = 0; i < 2000; i++) {
+        store.updateProfit(updateIds[i], newProfits[i]);
+    }
+    result.updateMs = getTimeMs() - start;
+
+    // 5. 2,000 deletes, each followed by inserting the record again.
+    start = getTimeMs();
+    for (int i = 0; i < 2000; i++) {
+        if (store.removeByOrderId(deleteRecords[i].orderId)) {
+            store.insert(deleteRecords[i]);
         }
     }
-    t1 = std::chrono::high_resolution_clock::now();
-    res.lookupMs = elapsedMs(t0, t1);
+    result.deleteMs = getTimeMs() - start;
 
-    // 3. 2,000 Profit-Range Queries.
-    t0 = std::chrono::high_resolution_clock::now();
-    for (size_t i = 0; i < rangeCount; ++i) {
-        std::vector<SalesRecord> matches = store->findByProfitRange(rangeLow[i], rangeHigh[i]);
-        checkCount = checkCount + matches.size();
-    }
-    t1 = std::chrono::high_resolution_clock::now();
-    res.rangeMs = elapsedMs(t0, t1);
-
-    // 4. 2,000 Profit Updates.
-    t0 = std::chrono::high_resolution_clock::now();
-    for (size_t i = 0; i < updateCount; ++i) {
-        if (store->updateProfit(updateIds[i], newProfits[i])) {
-            checkCount = checkCount + 1;
-        }
-    }
-    t1 = std::chrono::high_resolution_clock::now();
-    res.updateMs = elapsedMs(t0, t1);
-
-    // 5. 2,000 Deletions + Re-insertions.
-    t0 = std::chrono::high_resolution_clock::now();
-    for (size_t i = 0; i < deleteCount; ++i) {
-        if (store->removeByOrderId(deleteRecords[i].orderId)) {
-            store->insert(deleteRecords[i]);
-            checkCount = checkCount + 1;
-        }
-    }
-    t1 = std::chrono::high_resolution_clock::now();
-    res.deleteMs = elapsedMs(t0, t1);
-
-    delete store;
-    return res;
+    return result;
 }
 
-std::vector<BenchmarkResult> Benchmark::runSuite(const std::string& csvPath,
-                                                 const std::string& outputCsvPath) {
-    std::vector<BenchmarkResult> allResults;
-    std::vector<SalesRecord> allRecords;
+// ---------- Full suite ----------
 
-    size_t totalAvailable = CSVLoader::loadToVector(csvPath, allRecords, 0);
-    if (totalAvailable == 0) {
-        std::cerr << "Error: Could not load records from " << csvPath << "\n";
-        return allResults;
+bool runAllBenchmarks(string csvPath, string outputPath) {
+    vector<SalesRecord> allRecords;
+    int total = loadCSV(csvPath, allRecords, 0);
+    if (total == 0) {
+        cout << "Error: Could not load records from " << csvPath << "\n";
+        return false;
     }
 
-    size_t sizes[4] = {10000, 25000, 50000, 100000};
-    std::string stores[3] = {"array", "avl", "hash"};
+    cout << "Loaded " << total << " records for benchmarking.\n";
+    cout << "Running 10,000-op workload across N = 10k, 25k, 50k, 100k...\n\n";
 
-    std::cout << "Loaded " << totalAvailable << " records for benchmarking.\n";
-    std::cout << "Running 10,000-op workload across N = 10k, 25k, 50k, 100k...\n\n";
+    int sizes[4] = {10000, 25000, 50000, 100000};
+    vector<Result> results;
 
-    for (int s = 0; s < 4; ++s) {
-        size_t n = sizes[s];
-        if (n > totalAvailable) {
-            std::cout << "Skipping N=" << n << " (dataset only has " << totalAvailable << " rows).\n";
+    for (int s = 0; s < 4; s++) {
+        int n = sizes[s];
+        if (n > total) {
+            cout << "Skipping N=" << n << " (dataset only has " << total << " rows).\n";
             continue;
         }
-        for (int t = 0; t < 3; ++t) {
-            std::cout << "  Benchmarking " << std::left << std::setw(6) << stores[t]
-                      << " | N = " << n << "..." << std::flush;
-            BenchmarkResult r = runSingle(stores[t], csvPath, n, allRecords);
-            std::cout << " done (Load: " << std::fixed << std::setprecision(1) << r.loadMs
-                      << " ms, Lookup: " << r.lookupMs
-                      << " ms, Range: " << r.rangeMs << " ms)\n";
-            allResults.push_back(r);
+
+        for (int type = 0; type < 3; type++) {
+            DataStore* store;
+            if (type == 0) {
+                store = new DynamicArrayStore();
+            } else if (type == 1) {
+                store = new AVLTreeStore();
+            } else {
+                store = new HashTableStore();
+            }
+
+            cout << "  Benchmarking " << left << setw(12) << store->getName() << " | N = " << n << "..." << flush;
+            Result r = runBenchmark(*store, csvPath, n, allRecords);
+            cout << " done (Load: " << fixed << setprecision(1) << r.loadMs
+                 << " ms, Lookup: " << r.lookupMs
+                 << " ms, Range: " << r.rangeMs << " ms)\n";
+
+            results.push_back(r);
+            delete store;
         }
     }
 
-    std::cout << "\n";
-    printTable(allResults);
+    cout << "\n";
+    printResults(results);
 
-    if (exportCsv(allResults, outputCsvPath)) {
-        std::cout << "\nExported benchmark results to: " << outputCsvPath << "\n";
+    if (saveResults(results, outputPath)) {
+        cout << "\nExported benchmark results to: " << outputPath << "\n";
     } else {
-        std::cerr << "\nWarning: Failed to export CSV to: " << outputCsvPath << "\n";
+        cout << "\nWarning: Failed to export CSV to: " << outputPath << "\n";
     }
-
-    return allResults;
+    return true;
 }
 
-void Benchmark::printTable(const std::vector<BenchmarkResult>& results) {
-    std::cout << std::left
-              << std::setw(14) << "DS_Name"
-              << std::right
-              << std::setw(8) << "N"
-              << std::setw(11) << "Load_ms"
-              << std::setw(11) << "Lookup_ms"
-              << std::setw(11) << "Range_ms"
-              << std::setw(11) << "Update_ms"
-              << std::setw(11) << "Delete_ms"
-              << std::setw(13) << "Peak_RAM_MB"
-              << "\n";
-    std::cout << std::string(90, '-') << "\n";
+void printResults(vector<Result>& results) {
+    cout << left << setw(14) << "DS_Name" << right
+         << setw(8) << "N"
+         << setw(11) << "Load_ms"
+         << setw(11) << "Lookup_ms"
+         << setw(11) << "Range_ms"
+         << setw(11) << "Update_ms"
+         << setw(11) << "Delete_ms"
+         << setw(13) << "Peak_RAM_MB" << "\n";
+    cout << string(90, '-') << "\n";
 
-    std::cout << std::fixed << std::setprecision(2);
-    for (size_t i = 0; i < results.size(); ++i) {
-        const BenchmarkResult& r = results[i];
-        std::cout << std::left
-                  << std::setw(14) << r.dsName
-                  << std::right
-                  << std::setw(8) << r.n
-                  << std::setw(11) << r.loadMs
-                  << std::setw(11) << r.lookupMs
-                  << std::setw(11) << r.rangeMs
-                  << std::setw(11) << r.updateMs
-                  << std::setw(11) << r.deleteMs
-                  << std::setw(13) << r.peakRamMB
-                  << "\n";
+    cout << fixed << setprecision(2);
+    for (int i = 0; i < (int)results.size(); i++) {
+        Result& r = results[i];
+        cout << left << setw(14) << r.name << right
+             << setw(8) << r.n
+             << setw(11) << r.loadMs
+             << setw(11) << r.lookupMs
+             << setw(11) << r.rangeMs
+             << setw(11) << r.updateMs
+             << setw(11) << r.deleteMs
+             << setw(13) << r.ramMB << "\n";
     }
 }
 
-bool Benchmark::exportCsv(const std::vector<BenchmarkResult>& results,
-                          const std::string& outputCsvPath) {
-    std::ofstream out(outputCsvPath);
+bool saveResults(vector<Result>& results, string outputPath) {
+    ofstream out(outputPath);
     if (!out.is_open()) {
         return false;
     }
 
     out << "DS_Name,N,Load_ms,Lookup_ms,Range_ms,Update_ms,Delete_ms,Peak_RAM_MB\n";
-    out << std::fixed << std::setprecision(3);
-
-    for (size_t i = 0; i < results.size(); ++i) {
-        const BenchmarkResult& r = results[i];
-        out << r.dsName << ","
-            << r.n << ","
-            << r.loadMs << ","
-            << r.lookupMs << ","
-            << r.rangeMs << ","
-            << r.updateMs << ","
-            << r.deleteMs << ","
-            << r.peakRamMB << "\n";
+    out << fixed << setprecision(3);
+    for (int i = 0; i < (int)results.size(); i++) {
+        Result& r = results[i];
+        out << r.name << "," << r.n << "," << r.loadMs << "," << r.lookupMs << ","
+            << r.rangeMs << "," << r.updateMs << "," << r.deleteMs << "," << r.ramMB << "\n";
     }
-
     return true;
 }
