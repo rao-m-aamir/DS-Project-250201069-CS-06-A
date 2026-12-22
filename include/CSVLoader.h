@@ -1,5 +1,4 @@
-#ifndef CSV_LOADER_H
-#define CSV_LOADER_H
+#pragma once
 
 #include "DataStore.h"
 
@@ -13,5 +12,3 @@ int loadCSV(string path, vector<SalesRecord>& records, int maxRows);
 // Reads up to maxRows rows (0 = all rows) and inserts each one into the store.
 // Returns how many rows were inserted.
 int loadCSVIntoStore(string path, DataStore& store, int maxRows);
-
-#endif
