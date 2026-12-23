@@ -20,9 +20,7 @@ Thumbs.db
 __pycache__/
 *.pyc
 
-# Large raw datasets (keep sample_100_rows.csv tracked)
-data/*.csv
-!data_scripts/sample_100_rows.csv
+# The datasets in data/ and data_scripts/ are tracked on purpose.
 
 # Node / optional frontend
 node_modules/

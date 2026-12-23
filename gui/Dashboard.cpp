@@ -22,7 +22,6 @@
 #include <sstream>
 #include <thread>
 
-const string SAMPLE_CSV = "data_scripts/sample_100_rows.csv";
 const string RESULTS_CSV = "benchmarks/results.csv";
 
 const float SIDEBAR_WIDTH = 240;
@@ -1475,7 +1474,7 @@ void saveScreenshot(int p) {
 
 int main(int argc, char* argv[]) {
     bool screenshotMode = (argc >= 2 && string(argv[1]) == "--screenshots");
-    string startCsv = SAMPLE_CSV;
+    string startCsv = DATASET_CSV;
     if (screenshotMode && argc >= 3) startCsv = argv[2];
     if (!screenshotMode && argc >= 2) startCsv = argv[1];
 
@@ -1487,7 +1486,7 @@ int main(int argc, char* argv[]) {
     SetExitKey(0); // Esc should not close the window.
 
     // If the program was started from inside build/, move up to the project
-    // folder so the relative paths (data_scripts/, benchmarks/) work.
+    // folder so the relative paths (data/, data_scripts/, benchmarks/) work.
     if (!FileExists(SAMPLE_CSV.c_str()) && FileExists(("../" + SAMPLE_CSV).c_str())) {
         ChangeDirectory("..");
     }

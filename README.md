@@ -40,8 +40,14 @@ DS-Project-250201069-CS-06-A/
 │   ├── AVLTreeStore.cpp
 │   ├── HashTableStore.cpp
 │   └── Benchmark.cpp
+├── gui/
+│   ├── Dashboard.cpp
+│   ├── Widgets.h
+│   └── Widgets.cpp
 ├── tests/
 │   └── test_stores.cpp
+├── data/
+│   └── 100000 Sales Records.csv
 ├── data_scripts/
 │   ├── README.md
 │   └── sample_100_rows.csv
@@ -54,6 +60,7 @@ DS-Project-250201069-CS-06-A/
 │   └── MarginPulse_Report.pdf
 ├── Makefile
 ├── build.bat
+├── build_gui.bat
 └── README.md
 ```
 
@@ -80,7 +87,7 @@ make test
 
 ### Run Automated 10k–100k Benchmark Suite
 ```powershell
-build\marginpulse.exe --benchmark "C:\path\to\100000 Sales Records.csv" benchmarks\results.csv
+build\marginpulse.exe --benchmark
 python benchmarks\plot_results.py
 ```
 
@@ -89,7 +96,7 @@ python benchmarks\plot_results.py
 build_gui.bat
 build\dashboard.exe
 ```
-`build_gui.bat` downloads raylib 6.2 into `third_party/raylib` the first time (the download is checked against the official SHA-256) and builds `build\dashboard.exe`. To load the full dataset, drag `100000 Sales Records.csv` onto the window or type its path on the Overview page.
+`build_gui.bat` downloads raylib 6.2 into `third_party/raylib` the first time (the download is checked against the official SHA-256) and builds `build\dashboard.exe`. It opens the full dataset from `data/` on start. To load another CSV, drag it onto the window or type its path on the Overview page.
 
 The dashboard has four pages:
 - **Overview:** dataset loading, size, memory and insert time of each structure, and a time-complexity table.
@@ -97,7 +104,7 @@ The dashboard has four pages:
 - **Structures:** the top 5 levels of the AVL tree, a map of every hash table slot (empty, occupied, tombstone) and the dynamic array's capacity.
 - **Benchmarks:** charts of `benchmarks/results.csv`, and a button that reruns the benchmark in the background.
 
-`build\dashboard.exe --screenshots "<csv>"` saves a picture of each page to `report/screenshots/`.
+`build\dashboard.exe --screenshots` saves a picture of each page to `report/screenshots/`.
 
 ![Dashboard overview](report/screenshots/dashboard_overview.png)
 
@@ -124,4 +131,4 @@ Full results for `N = 10k, 25k, 50k, 100k` are saved in [benchmarks/results.csv]
 ---
 
 ## Dataset Source
-- Kaggle — *100,000 Sales Records* (`okhiriadaveoseghale/100000-sales-records`). See `data_scripts/README.md` for download instructions and `data_scripts/sample_100_rows.csv` for quick testing.
+- Kaggle — *100,000 Sales Records* (`okhiriadaveoseghale/100000-sales-records`). The full file is included as `data/100000 Sales Records.csv`; `data_scripts/sample_100_rows.csv` holds 100 rows for quick tests. See `data_scripts/README.md` for the columns used.

@@ -1,7 +1,7 @@
 # Dataset Setup — 100,000 Sales Records
 
 - **Source:** Kaggle — *100,000 Sales Records* (`okhiriadaveoseghale/100000-sales-records`)
-- **Full file name:** `100000 Sales Records.csv` (~12.5 MB, 100,000 records + 1 header row)
+- **Full file:** `data/100000 Sales Records.csv` in this repository (~12.5 MB, 100,000 records + 1 header row)
 - **Columns used by `CSVLoader`:**
   - `0`: `Region`
   - `2`: `Item Type`
@@ -16,6 +16,9 @@
 A 100-row sample is already included in this folder: `data_scripts/sample_100_rows.csv`.
 
 ## Running Full 100k Benchmarks
-Download the dataset from Kaggle, extract `100000 Sales Records.csv`, and either:
-- pass its path as a command-line argument to `marginpulse.exe`, or
-- enter the path when prompted inside the interactive CLI menu.
+The full dataset is already in the repository, and the programs use it by default:
+- `build\marginpulse.exe --benchmark` runs the benchmark on it.
+- In the CLI menu, option 1 offers it as the default path (press Enter).
+- The dashboard loads it on start.
+
+To use a different CSV, pass its path as a command-line argument or type it when asked.
