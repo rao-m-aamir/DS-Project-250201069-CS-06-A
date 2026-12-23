@@ -53,7 +53,7 @@ DS-Project-250201069-CS-06-A/
 ├── benchmarks/
 │   └── results.csv
 ├── report/
-│   └── screenshots/
+│   └── MarginPulse-Report.pdf
 ├── Makefile
 ├── build.bat
 ├── build_gui.bat
@@ -99,9 +99,8 @@ The dashboard has four pages:
 - **Structures:** the top 5 levels of the AVL tree, a map of every hash table slot (empty, occupied, tombstone) and the dynamic array's capacity.
 - **Benchmarks:** charts of `benchmarks/results.csv`, and a button that reruns the benchmark in the background.
 
-`build\dashboard.exe --screenshots` saves a picture of each page to `report/screenshots/`.
+`build\dashboard.exe --screenshots` saves a picture of each page to `report/screenshots/` (not tracked in git).
 
-![Dashboard overview](report/screenshots/dashboard_overview.png)
 
 ---
 
@@ -110,18 +109,20 @@ Workload: bulk CSV load + 4,000 exact ID lookups (2k hits, 2k misses) + 2,000 pr
 
 | Data Structure | N | Load (ms) | Lookup (ms) | Range (ms) | Update (ms) | Delete (ms) | Peak RAM (MB) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `DynamicArray` | 100,000 | 222.78 | 614.90 | 957.72 | 149.69 | 163.38 | 18.92 |
-| `AVLTree` | 100,000 | 248.27 | 6,271.50 | 181.24 | 1,866.66 | 1,886.75 | 17.18 |
-| `HashTable` | 100,000 | 256.20 | 0.10 | 4,718.57 | 0.06 | 0.28 | 37.92 |
+| `DynamicArray` | 100,000 | 589.88 | 2,492.59 | 2,683.31 | 622.64 | 902.16 | 18.92 |
+| `AVLTree` | 100,000 | 1,014.94 | 23,645.12 | 408.15 | 7,995.53 | 5,744.26 | 17.18 |
+| `HashTable` | 100,000 | 493.64 | 0.20 | 9,114.71 | 0.18 | 1.24 | 37.92 |
 
 Full results for `N = 10k, 25k, 50k, 100k` are saved in [benchmarks/results.csv](benchmarks/results.csv), and charted on the dashboard's Benchmarks page.
 
 ---
 
 ## Key Takeaways
-- **Best for exact `orderId` lookup, update, and delete:** `HashTableStore` (`0.10 ms` lookup, `0.06 ms` update, `0.28 ms` delete at 100k records), at the cost of `~2x` memory (`37.92 MB`) for load-factor slack.
-- **Best for profit-range queries and Top-K rankings:** `AVLTreeStore` (`181.24 ms` for 2,000 range queries at 100k — `5.3x` faster than `DynamicArray` and `26.0x` faster than `HashTable`), with lowest tracked RAM at 100k (`17.18 MB`, exact allocation with no power-of-2 slack).
-- **Why `AVLTree` exact ID lookup is slower than `DynamicArray` even though both are O(N):** `DynamicArray` scans contiguous memory (cache-friendly), while `AVLTree` chases scattered heap pointers (`6,271.50 ms` vs `614.90 ms`).
+- **Best overall for this mixed workload:** `DynamicArray`, with the lowest total time for all 10,000 operations at every N (`6.70 s` at 100k, against `9.12 s` for `HashTable` and `37.79 s` for `AVLTree`). It never wins a single operation but is never the worst.
+- **Worst overall:** `AVLTree`. It is keyed by profit, so the 8,000 operations that look up an Order ID have to search the whole tree.
+- **Best for exact `orderId` lookup, update and delete:** `HashTableStore` (`0.20 ms` lookup, `0.18 ms` update, `1.24 ms` delete at 100k), at the cost of about 2x memory (`37.92 MB`) for load-factor slack.
+- **Best for profit-range queries and Top-K:** `AVLTreeStore` (`408.15 ms` for 2,000 range queries at 100k, 6.6x faster than `DynamicArray` and 22x faster than `HashTable`), with the lowest memory (`17.18 MB`).
+- **Why `AVLTree` ID lookup is slower than `DynamicArray` although both are O(N):** the array scans contiguous memory (cache-friendly), while the tree follows scattered heap pointers (`23,645 ms` vs `2,493 ms`).
 
 ---
 
