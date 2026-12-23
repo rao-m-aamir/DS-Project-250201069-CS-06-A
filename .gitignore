@@ -27,3 +27,6 @@ transfer.md
 
 # raylib is downloaded by build_gui.bat
 third_party/
+
+# Dashboard screenshots (made by dashboard.exe --screenshots)
+report/screenshots/
