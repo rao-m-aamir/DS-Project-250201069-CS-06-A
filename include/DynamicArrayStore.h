@@ -23,6 +23,7 @@ public:
     // results must have room for getSize() records. Returns how many were copied.
     int findByProfitRange(double minProfit, double maxProfit, SalesRecord* results);
 
+    int getCapacity();
     int getSize();
     int getMemoryBytes();
     string getName();

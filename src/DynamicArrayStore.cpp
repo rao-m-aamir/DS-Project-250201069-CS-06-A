@@ -75,6 +75,10 @@ bool DynamicArrayStore::removeByOrderId(long long orderId) {
     return false;
 }
 
+int DynamicArrayStore::getCapacity() {
+    return capacity;
+}
+
 int DynamicArrayStore::getSize() {
     return size;
 }

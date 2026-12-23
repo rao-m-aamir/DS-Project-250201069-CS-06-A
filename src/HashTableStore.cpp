@@ -133,6 +133,10 @@ bool HashTableStore::removeByOrderId(long long orderId) {
     return true;
 }
 
+int HashTableStore::getSlotState(int index) {
+    return table[index].state;
+}
+
 int HashTableStore::getCapacity() {
     return capacity;
 }
