@@ -120,7 +120,7 @@ void testBasicOperations(Store& store) {
 void testSameResultsOnSampleCsv() {
     // Room for 101 so we would notice if the file had more than 100 rows.
     SalesRecord records[101];
-    int loaded = loadCSV("data_scripts/sample_100_rows.csv", records, 101);
+    int loaded = loadCSV(SAMPLE_CSV, records, 101);
     assert(loaded == 100);
 
     DynamicArrayStore arr;

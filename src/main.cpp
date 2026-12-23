@@ -11,7 +11,7 @@ using namespace std;
 DynamicArrayStore arrayStore;
 AVLTreeStore avlStore;
 HashTableStore hashStore;
-string csvPath = "data_scripts/sample_100_rows.csv";
+string csvPath = DATASET_CSV;
 bool loaded = false;
 
 void printRecord(SalesRecord& r) {
@@ -264,13 +264,18 @@ void runBenchmarkMenu() {
 
 int main(int argc, char* argv[]) {
     // Benchmark mode without the menu:
-    //   marginpulse --benchmark <csv_path> [output_csv]
-    if (argc >= 3 && string(argv[1]) == "--benchmark") {
+    //   marginpulse --benchmark [csv_path] [output_csv]
+    // Without csv_path it uses the dataset in the data folder.
+    if (argc >= 2 && string(argv[1]) == "--benchmark") {
+        string benchmarkCsv = DATASET_CSV;
+        if (argc >= 3) {
+            benchmarkCsv = argv[2];
+        }
         string outputPath = "benchmarks/results.csv";
         if (argc >= 4) {
             outputPath = argv[3];
         }
-        if (runAllBenchmarks(argv[2], outputPath)) {
+        if (runAllBenchmarks(benchmarkCsv, outputPath)) {
             return 0;
         }
         return 1;
