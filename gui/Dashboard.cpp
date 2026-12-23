@@ -515,10 +515,6 @@ void drawOverview(Rectangle area) {
         requestLoad(pathBox.text);
     }
     drawText("Or drag and drop a CSV file onto this window.", box.x + 2, card.y + 80, 14, COL_MUTED);
-    if (button({right - 148, card.y + 74, 148, 32}, "Load 100-row sample", COL_CARD_LIGHT)) {
-        pathBox.text = SAMPLE_CSV;
-        requestLoad(SAMPLE_CSV);
-    }
 
     // Row 2: one card per data structure.
     float y = card.y + card.height + PAD;
@@ -1486,8 +1482,8 @@ int main(int argc, char* argv[]) {
     SetExitKey(0); // Esc should not close the window.
 
     // If the program was started from inside build/, move up to the project
-    // folder so the relative paths (data/, data_scripts/, benchmarks/) work.
-    if (!FileExists(SAMPLE_CSV.c_str()) && FileExists(("../" + SAMPLE_CSV).c_str())) {
+    // folder so the relative paths (data/, benchmarks/) work.
+    if (!FileExists(DATASET_CSV.c_str()) && FileExists(("../" + DATASET_CSV).c_str())) {
         ChangeDirectory("..");
     }
 

@@ -12,8 +12,6 @@
   - `11`: `Total Revenue` (`double`)
   - `13`: `Total Profit` (`double`)
 
-## Quick Test
-A 100-row sample is already included in this folder: `data_scripts/sample_100_rows.csv`.
 
 ## Running Full 100k Benchmarks
 The full dataset is already in the repository, and the programs use it by default:

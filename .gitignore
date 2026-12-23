@@ -20,11 +20,10 @@ Thumbs.db
 __pycache__/
 *.pyc
 
-# The datasets in data/ and data_scripts/ are tracked on purpose.
+# The dataset in data/ is tracked on purpose (12.5 MB, under GitHub's 50 MB limit).
 
-# Node / optional frontend
-node_modules/
-dashboard/dist/
+# Local notes
+transfer.md
 
 # raylib is downloaded by build_gui.bat
 third_party/

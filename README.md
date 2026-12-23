@@ -49,12 +49,10 @@ DS-Project-250201069-CS-06-A/
 ├── data/
 │   └── 100000 Sales Records.csv
 ├── data_scripts/
-│   ├── README.md
-│   └── sample_100_rows.csv
+│   └── README.md
 ├── benchmarks/
 │   └── results.csv
 ├── report/
-│   ├── plots/
 │   └── screenshots/
 ├── Makefile
 ├── build.bat
@@ -116,7 +114,7 @@ Workload: bulk CSV load + 4,000 exact ID lookups (2k hits, 2k misses) + 2,000 pr
 | `AVLTree` | 100,000 | 248.27 | 6,271.50 | 181.24 | 1,866.66 | 1,886.75 | 17.18 |
 | `HashTable` | 100,000 | 256.20 | 0.10 | 4,718.57 | 0.06 | 0.28 | 37.92 |
 
-Full results for `N = 10k, 25k, 50k, 100k` are saved in [benchmarks/results.csv](benchmarks/results.csv), with charts in `report/plots/` and on the dashboard's Benchmarks page.
+Full results for `N = 10k, 25k, 50k, 100k` are saved in [benchmarks/results.csv](benchmarks/results.csv), and charted on the dashboard's Benchmarks page.
 
 ---
 
@@ -128,4 +126,4 @@ Full results for `N = 10k, 25k, 50k, 100k` are saved in [benchmarks/results.csv]
 ---
 
 ## Dataset Source
-- Kaggle — *100,000 Sales Records* (`okhiriadaveoseghale/100000-sales-records`). The full file is included as `data/100000 Sales Records.csv`; `data_scripts/sample_100_rows.csv` holds 100 rows for quick tests. See `data_scripts/README.md` for the columns used.
+- Kaggle — *100,000 Sales Records* (`okhiriadaveoseghale/100000-sales-records`). The full file is included as `data/100000 Sales Records.csv`. See `data_scripts/README.md` for the columns used.

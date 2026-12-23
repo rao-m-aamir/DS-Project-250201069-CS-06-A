@@ -116,11 +116,10 @@ void testBasicOperations(Store& store) {
     assert(store.getMemoryBytes() > 0);
 }
 
-// Load the 100-row sample into all 3 stores and check they give the same answers.
-void testSameResultsOnSampleCsv() {
-    // Room for 101 so we would notice if the file had more than 100 rows.
-    SalesRecord records[101];
-    int loaded = loadCSV(SAMPLE_CSV, records, 101);
+// Load the first 100 rows of the dataset into all 3 stores and check they give the same answers.
+void testSameResultsOnDataset() {
+    SalesRecord records[100];
+    int loaded = loadCSV(DATASET_CSV, records, 100);
     assert(loaded == 100);
 
     DynamicArrayStore arr;
@@ -190,7 +189,7 @@ int main() {
     testBasicOperations(arr);
     testBasicOperations(avl);
     testBasicOperations(hash);
-    testSameResultsOnSampleCsv();
+    testSameResultsOnDataset();
     testAvlBalanceAndHashRehash();
 
     cout << "ALL TESTS PASSED!" << endl;

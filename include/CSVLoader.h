@@ -2,9 +2,8 @@
 
 #include "SalesRecord.h"
 
-// Where the datasets are, relative to the project folder.
-const string DATASET_CSV = "data/100000 Sales Records.csv";    // Full Kaggle dataset (100,000 rows).
-const string SAMPLE_CSV = "data_scripts/sample_100_rows.csv";  // 100 rows for quick tests.
+// Where the dataset is, relative to the project folder (Kaggle, 100,000 rows).
+const string DATASET_CSV = "data/100000 Sales Records.csv";
 
 // Reads one CSV line into rec. Returns false if the line is broken.
 bool parseLine(string line, SalesRecord& rec);
