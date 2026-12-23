@@ -10,7 +10,7 @@
 ## Problem Statement
 MarginPulse ingests 100,000 global retail sales records from a flat CSV ledger and benchmarks three from-scratch C++17 data structures under identical workloads (exact Order ID lookup, profit-range filtering, profit updates, deletions + re-insertions, and memory usage).
 
-All three stores implement a single abstract interface (`DataStore`) without using STL associative or linked containers (`std::map`, `std::unordered_map`, `std::list`). `std::vector` is used only for CSV parsing buffers and returning query result lists.
+All three stores have the same public functions (`insert`, `findByOrderId`, `findByProfitRange`, `updateProfit`, `removeByOrderId`, `getSize`, `getMemoryBytes`) and use no STL containers at all. Records live in raw arrays and nodes managed with `new`/`delete`, and query results are copied into arrays passed in by the caller.
 
 ---
 
@@ -27,7 +27,7 @@ All three stores implement a single abstract interface (`DataStore`) without usi
 ```text
 DS-Project-250201069-CS-06-A/
 ├── include/
-│   ├── DataStore.h
+│   ├── SalesRecord.h
 │   ├── CSVLoader.h
 │   ├── DynamicArrayStore.h
 │   ├── AVLTreeStore.h

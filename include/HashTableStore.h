@@ -1,6 +1,6 @@
 #pragma once
 
-#include "DataStore.h"
+#include "SalesRecord.h"
 
 // The 3 states a slot in the table can be in.
 const int EMPTY = 0;     // Never used.
@@ -14,7 +14,7 @@ struct HashSlot {
 
 // Hash table keyed by orderId. Collisions are solved with linear probing
 // (if a slot is taken, try the next one).
-class HashTableStore : public DataStore {
+class HashTableStore {
     HashSlot* table;
     int capacity;     // Number of slots.
     int size;         // Number of OCCUPIED slots.
@@ -30,9 +30,12 @@ public:
 
     void insert(const SalesRecord& rec);
     SalesRecord* findByOrderId(long long orderId);
-    vector<SalesRecord> findByProfitRange(double minProfit, double maxProfit);
     bool updateProfit(long long orderId, double newProfit);
     bool removeByOrderId(long long orderId);
+
+    // Copies every record with minProfit <= profit <= maxProfit into results.
+    // results must have room for getSize() records. Returns how many were copied.
+    int findByProfitRange(double minProfit, double maxProfit, SalesRecord* results);
 
     int getCapacity();
     int getTombstones();

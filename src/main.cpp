@@ -51,17 +51,21 @@ void loadDataset() {
         csvPath = input;
     }
 
-    cout << "Max rows to load (0 = all): ";
+    cout << "Max rows to load (0 = all, up to " << MAX_RECORDS << "): ";
     int maxRows = 0;
     if (!(cin >> maxRows)) {
         maxRows = 0;
     }
     clearInput();
+    if (maxRows <= 0 || maxRows > MAX_RECORDS) {
+        maxRows = MAX_RECORDS;
+    }
 
-    vector<SalesRecord> records;
+    SalesRecord* records = new SalesRecord[maxRows];
     int count = loadCSV(csvPath, records, maxRows);
     if (count == 0) {
         cout << "Failed to load CSV from: " << csvPath << "\n";
+        delete[] records;
         return;
     }
 
@@ -77,6 +81,7 @@ void loadDataset() {
     for (int i = 0; i < count; i++) hashStore.insert(records[i]);
     double hashMs = getTimeMs() - start;
 
+    delete[] records;
     loaded = true;
     cout << "Loaded " << count << " records:\n" << fixed << setprecision(2)
          << "  DynamicArray insert: " << arrayMs << " ms\n"
@@ -129,57 +134,70 @@ void profitRange() {
     }
     clearInput();
 
+    // Room for every record, in case they all match. The array store never
+    // merges duplicate IDs, so it always holds the most records of the three.
+    SalesRecord* results = new SalesRecord[arrayStore.getSize()];
+
     double start = getTimeMs();
-    vector<SalesRecord> inArray = arrayStore.findByProfitRange(minProfit, maxProfit);
+    int arrayCount = arrayStore.findByProfitRange(minProfit, maxProfit, results);
     double arrayMs = getTimeMs() - start;
 
     start = getTimeMs();
-    vector<SalesRecord> inAvl = avlStore.findByProfitRange(minProfit, maxProfit);
-    double avlMs = getTimeMs() - start;
-
-    start = getTimeMs();
-    vector<SalesRecord> inHash = hashStore.findByProfitRange(minProfit, maxProfit);
+    int hashCount = hashStore.findByProfitRange(minProfit, maxProfit, results);
     double hashMs = getTimeMs() - start;
 
-    cout << "Matches - Array: " << inArray.size()
-         << " | AVL: " << inAvl.size()
-         << " | Hash: " << inHash.size() << "\n";
+    // AVL goes last, so its results (sorted by profit) are the ones left in the array to print.
+    start = getTimeMs();
+    int avlCount = avlStore.findByProfitRange(minProfit, maxProfit, results);
+    double avlMs = getTimeMs() - start;
+
+    cout << "Matches - Array: " << arrayCount
+         << " | AVL: " << avlCount
+         << " | Hash: " << hashCount << "\n";
     cout << "Timings (us) - Array: " << fixed << setprecision(2) << arrayMs * 1000
          << " | AVL: " << avlMs * 1000
          << " | Hash: " << hashMs * 1000 << "\n";
 
-    // The AVL results come out sorted by profit, so show the first 5 of those.
-    int toShow = (int)inAvl.size();
+    int toShow = avlCount;
     if (toShow > 5) {
         toShow = 5;
     }
     if (toShow > 0) {
         cout << "First " << toShow << " matches (sorted by profit via AVL):\n";
         for (int i = 0; i < toShow; i++) {
-            printRecord(inAvl[i]);
+            printRecord(results[i]);
         }
     }
+
+    delete[] results;
 }
 
 void topK() {
     int k;
     cout << "Enter K: ";
-    if (!(cin >> k)) {
+    if (!(cin >> k) || k <= 0) {
         cout << "Invalid input.\n";
         clearInput();
         return;
     }
     clearInput();
+    if (k > avlStore.getSize()) {
+        k = avlStore.getSize();
+    }
+
+    SalesRecord* top = new SalesRecord[k];
 
     double start = getTimeMs();
-    vector<SalesRecord> top = avlStore.getTopK(k);
+    int count = avlStore.getTopK(k, top);
     double ms = getTimeMs() - start;
 
-    cout << "Top " << top.size() << " orders (AVL reverse in-order in "
+    cout << "Top " << count << " orders (AVL reverse in-order in "
          << fixed << setprecision(2) << ms * 1000 << " us):\n";
-    for (int i = 0; i < (int)top.size(); i++) {
+    for (int i = 0; i < count; i++) {
         printRecord(top[i]);
     }
+
+    delete[] top;
 }
 
 void updateOrder() {

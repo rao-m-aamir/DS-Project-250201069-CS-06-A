@@ -22,16 +22,15 @@ SalesRecord makeRecord(long long id, double profit) {
     return r;
 }
 
-// Returns the order IDs of the records, sorted from smallest to largest (selection sort).
+// Copies the order IDs of the records into ids, sorted from smallest to largest (selection sort).
 // The stores return records in different orders, so we sort before comparing.
-vector<long long> sortedIds(vector<SalesRecord> records) {
-    vector<long long> ids;
-    for (int i = 0; i < (int)records.size(); i++) {
-        ids.push_back(records[i].orderId);
+void sortIds(SalesRecord* records, int count, long long* ids) {
+    for (int i = 0; i < count; i++) {
+        ids[i] = records[i].orderId;
     }
-    for (int i = 0; i < (int)ids.size(); i++) {
+    for (int i = 0; i < count; i++) {
         int minIndex = i;
-        for (int j = i + 1; j < (int)ids.size(); j++) {
+        for (int j = i + 1; j < count; j++) {
             if (ids[j] < ids[minIndex]) {
                 minIndex = j;
             }
@@ -40,17 +39,35 @@ vector<long long> sortedIds(vector<SalesRecord> records) {
         ids[i] = ids[minIndex];
         ids[minIndex] = temp;
     }
-    return ids;
+}
+
+// True if the records have exactly the IDs in expected (expected must already be sorted).
+bool hasIds(SalesRecord* records, int count, long long* expected, int expectedCount) {
+    if (count != expectedCount || count > 100) {
+        return false;
+    }
+    long long ids[100];
+    sortIds(records, count, ids);
+    for (int i = 0; i < count; i++) {
+        if (ids[i] != expected[i]) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // The same checks run on all 3 stores.
-void testBasicOperations(DataStore& store) {
+// "template <class Store>" lets this one function accept any of the 3 store classes.
+template <class Store>
+void testBasicOperations(Store& store) {
+    SalesRecord results[10];
+
     // Empty store.
     assert(store.getSize() == 0);
     assert(store.findByOrderId(1) == NULL);
     assert(store.updateProfit(1, 50.0) == false);
     assert(store.removeByOrderId(1) == false);
-    assert(store.findByProfitRange(0.0, 100.0).empty());
+    assert(store.findByProfitRange(0.0, 100.0, results) == 0);
 
     // Insert records. 101, 103 and 104 have the same profit.
     store.insert(makeRecord(101, 500.0));
@@ -67,26 +84,30 @@ void testBasicOperations(DataStore& store) {
     assert(store.findByOrderId(999) == NULL);
 
     // A range of exactly 500 to 500 must return all 3 records with profit 500.
-    vector<long long> expected = {101, 103, 104};
-    assert(sortedIds(store.findByProfitRange(500.0, 500.0)) == expected);
+    int count = store.findByProfitRange(500.0, 500.0, results);
+    long long expected1[] = {101, 103, 104};
+    assert(hasIds(results, count, expected1, 3));
 
-    expected = {101, 103, 104, 106};
-    assert(sortedIds(store.findByProfitRange(150.0, 600.0)) == expected);
+    count = store.findByProfitRange(150.0, 600.0, results);
+    long long expected2[] = {101, 103, 104, 106};
+    assert(hasIds(results, count, expected2, 4));
 
     // Update profit (in the AVL tree this moves the record to a new place).
     assert(store.updateProfit(102, 750.0) == true);
     assert(store.updateProfit(999, 750.0) == false);
     assert(store.findByOrderId(102)->totalProfit == 750.0);
-    expected = {102, 105};
-    assert(sortedIds(store.findByProfitRange(700.0, 1000.0)) == expected);
+    count = store.findByProfitRange(700.0, 1000.0, results);
+    long long expected3[] = {102, 105};
+    assert(hasIds(results, count, expected3, 2));
 
     // Delete.
     assert(store.removeByOrderId(103) == true);
     assert(store.removeByOrderId(103) == false);
     assert(store.getSize() == 5);
     assert(store.findByOrderId(103) == NULL);
-    expected = {101, 104};
-    assert(sortedIds(store.findByProfitRange(500.0, 500.0)) == expected);
+    count = store.findByProfitRange(500.0, 500.0, results);
+    long long expected4[] = {101, 104};
+    assert(hasIds(results, count, expected4, 2));
 
     // Insert the deleted ID again.
     store.insert(makeRecord(103, 550.0));
@@ -97,8 +118,9 @@ void testBasicOperations(DataStore& store) {
 
 // Load the 100-row sample into all 3 stores and check they give the same answers.
 void testSameResultsOnSampleCsv() {
-    vector<SalesRecord> records;
-    int loaded = loadCSV("data_scripts/sample_100_rows.csv", records, 0);
+    // Room for 101 so we would notice if the file had more than 100 rows.
+    SalesRecord records[101];
+    int loaded = loadCSV("data_scripts/sample_100_rows.csv", records, 101);
     assert(loaded == 100);
 
     DynamicArrayStore arr;
@@ -111,15 +133,21 @@ void testSameResultsOnSampleCsv() {
     }
     assert(arr.getSize() == 100 && avl.getSize() == 100 && hash.getSize() == 100);
 
-    vector<long long> arrRange = sortedIds(arr.findByProfitRange(100000.0, 500000.0));
-    vector<long long> avlRange = sortedIds(avl.findByProfitRange(100000.0, 500000.0));
-    vector<long long> hashRange = sortedIds(hash.findByProfitRange(100000.0, 500000.0));
-    assert(arrRange == avlRange);
-    assert(avlRange == hashRange);
+    SalesRecord arrResults[100];
+    SalesRecord avlResults[100];
+    SalesRecord hashResults[100];
+    int arrCount = arr.findByProfitRange(100000.0, 500000.0, arrResults);
+    int avlCount = avl.findByProfitRange(100000.0, 500000.0, avlResults);
+    int hashCount = hash.findByProfitRange(100000.0, 500000.0, hashResults);
+
+    long long arrIds[100];
+    sortIds(arrResults, arrCount, arrIds);
+    assert(hasIds(avlResults, avlCount, arrIds, arrCount));
+    assert(hasIds(hashResults, hashCount, arrIds, arrCount));
 
     // Top 5 must come out from highest to lowest profit.
-    vector<SalesRecord> top5 = avl.getTopK(5);
-    assert(top5.size() == 5);
+    SalesRecord top5[5];
+    assert(avl.getTopK(5, top5) == 5);
     for (int i = 1; i < 5; i++) {
         assert(top5[i - 1].totalProfit >= top5[i].totalProfit);
     }
