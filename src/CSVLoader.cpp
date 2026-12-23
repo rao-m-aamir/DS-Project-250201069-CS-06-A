@@ -43,33 +43,7 @@ bool parseLine(string line, SalesRecord& rec) {
     return true;
 }
 
-int loadCSV(string path, vector<SalesRecord>& records, int maxRows) {
-    ifstream file(path);
-    if (!file.is_open()) {
-        return 0;
-    }
-
-    records.clear();
-
-    string line;
-    getline(file, line); // Skip the header row.
-
-    int loaded = 0;
-    SalesRecord rec;
-    while (getline(file, line)) {
-        if (maxRows > 0 && loaded == maxRows) {
-            break;
-        }
-        if (parseLine(line, rec)) {
-            records.push_back(rec);
-            loaded++;
-        }
-    }
-
-    return loaded;
-}
-
-int loadCSVIntoStore(string path, DataStore& store, int maxRows) {
+int loadCSV(string path, SalesRecord* records, int maxRows) {
     ifstream file(path);
     if (!file.is_open()) {
         return 0;
@@ -79,13 +53,8 @@ int loadCSVIntoStore(string path, DataStore& store, int maxRows) {
     getline(file, line); // Skip the header row.
 
     int loaded = 0;
-    SalesRecord rec;
-    while (getline(file, line)) {
-        if (maxRows > 0 && loaded == maxRows) {
-            break;
-        }
-        if (parseLine(line, rec)) {
-            store.insert(rec);
+    while (loaded < maxRows && getline(file, line)) {
+        if (parseLine(line, records[loaded])) {
             loaded++;
         }
     }

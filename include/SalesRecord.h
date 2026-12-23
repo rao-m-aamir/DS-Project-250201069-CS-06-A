@@ -1,8 +1,10 @@
 #pragma once
 
 #include <string>
-#include <vector>
 using namespace std;
+
+// The full dataset has 100,000 rows. Arrays that hold loaded rows use this size.
+const int MAX_RECORDS = 100000;
 
 // One row of the sales CSV file.
 struct SalesRecord {
@@ -28,22 +30,4 @@ struct SalesRecord {
     int extraBytes() {
         return stringBytes(region) + stringBytes(itemType) + stringBytes(salesChannel);
     }
-};
-
-// Base class for the 3 data structures.
-// Every store must have these functions, so main, the tests and the benchmark
-// can use any of them in the same way.
-class DataStore {
-public:
-    virtual void insert(const SalesRecord& rec) = 0;
-    virtual SalesRecord* findByOrderId(long long orderId) = 0;
-    virtual vector<SalesRecord> findByProfitRange(double minProfit, double maxProfit) = 0;
-    virtual bool updateProfit(long long orderId, double newProfit) = 0;
-    virtual bool removeByOrderId(long long orderId) = 0;
-
-    virtual int getSize() = 0;
-    virtual int getMemoryBytes() = 0;
-    virtual string getName() = 0;
-
-    virtual ~DataStore() {}
 };

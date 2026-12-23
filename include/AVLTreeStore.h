@@ -1,6 +1,6 @@
 #pragma once
 
-#include "DataStore.h"
+#include "SalesRecord.h"
 
 struct AVLNode {
     SalesRecord data;
@@ -12,7 +12,7 @@ struct AVLNode {
 // Self-balancing binary search tree sorted by totalProfit.
 // Many orders can have the same profit, so when two profits are equal
 // the orderId decides which one comes first.
-class AVLTreeStore : public DataStore {
+class AVLTreeStore {
     AVLNode* root;
     int size;
 
@@ -30,8 +30,8 @@ class AVLTreeStore : public DataStore {
     AVLNode* removeNode(AVLNode* node, double profit, long long orderId);
     AVLNode* findMin(AVLNode* node);
     AVLNode* searchById(AVLNode* node, long long orderId);
-    void collectRange(AVLNode* node, double minProfit, double maxProfit, vector<SalesRecord>& results);
-    void collectTopK(AVLNode* node, int k, vector<SalesRecord>& results);
+    void collectRange(AVLNode* node, double minProfit, double maxProfit, SalesRecord* results, int& count);
+    void collectTopK(AVLNode* node, int k, SalesRecord* results, int& count);
     int countStringBytes(AVLNode* node);
     void deleteTree(AVLNode* node);
 
@@ -41,14 +41,19 @@ public:
 
     void insert(const SalesRecord& rec);
     SalesRecord* findByOrderId(long long orderId);
-    vector<SalesRecord> findByProfitRange(double minProfit, double maxProfit);
     bool updateProfit(long long orderId, double newProfit);
     bool removeByOrderId(long long orderId);
 
-    // The k records with the highest profit, highest first.
-    vector<SalesRecord> getTopK(int k);
-    int getTreeHeight();
+    // Copies every record with minProfit <= profit <= maxProfit into results,
+    // sorted by profit. results must have room for getSize() records.
+    // Returns how many were copied.
+    int findByProfitRange(double minProfit, double maxProfit, SalesRecord* results);
 
+    // Copies the k records with the highest profit into results, highest first.
+    // results must have room for k records. Returns how many were copied.
+    int getTopK(int k, SalesRecord* results);
+
+    int getTreeHeight();
     int getSize();
     int getMemoryBytes();
     string getName();

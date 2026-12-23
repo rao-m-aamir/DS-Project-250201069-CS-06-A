@@ -187,33 +187,36 @@ AVLNode* AVLTreeStore::searchById(AVLNode* node, long long orderId) {
 }
 
 // Only goes into a side of the tree if it can contain profits in the range.
-void AVLTreeStore::collectRange(AVLNode* node, double minProfit, double maxProfit, vector<SalesRecord>& results) {
+// count is passed by reference (int&) so every recursive call adds to the same counter.
+void AVLTreeStore::collectRange(AVLNode* node, double minProfit, double maxProfit, SalesRecord* results, int& count) {
     if (node == NULL) {
         return;
     }
 
     // >= and <= (not > and <) so equal profits on either side are not missed.
     if (node->data.totalProfit >= minProfit) {
-        collectRange(node->left, minProfit, maxProfit, results);
+        collectRange(node->left, minProfit, maxProfit, results, count);
     }
     if (node->data.totalProfit >= minProfit && node->data.totalProfit <= maxProfit) {
-        results.push_back(node->data);
+        results[count] = node->data;
+        count++;
     }
     if (node->data.totalProfit <= maxProfit) {
-        collectRange(node->right, minProfit, maxProfit, results);
+        collectRange(node->right, minProfit, maxProfit, results, count);
     }
 }
 
 // Visits right -> node -> left, which gives profits from highest to lowest.
-void AVLTreeStore::collectTopK(AVLNode* node, int k, vector<SalesRecord>& results) {
-    if (node == NULL || (int)results.size() >= k) {
+void AVLTreeStore::collectTopK(AVLNode* node, int k, SalesRecord* results, int& count) {
+    if (node == NULL || count >= k) {
         return;
     }
-    collectTopK(node->right, k, results);
-    if ((int)results.size() < k) {
-        results.push_back(node->data);
+    collectTopK(node->right, k, results, count);
+    if (count < k) {
+        results[count] = node->data;
+        count++;
     }
-    collectTopK(node->left, k, results);
+    collectTopK(node->left, k, results, count);
 }
 
 int AVLTreeStore::countStringBytes(AVLNode* node) {
@@ -237,12 +240,12 @@ SalesRecord* AVLTreeStore::findByOrderId(long long orderId) {
     return &node->data;
 }
 
-vector<SalesRecord> AVLTreeStore::findByProfitRange(double minProfit, double maxProfit) {
-    vector<SalesRecord> results;
+int AVLTreeStore::findByProfitRange(double minProfit, double maxProfit, SalesRecord* results) {
+    int count = 0;
     if (minProfit <= maxProfit) {
-        collectRange(root, minProfit, maxProfit, results);
+        collectRange(root, minProfit, maxProfit, results, count);
     }
-    return results;
+    return count;
 }
 
 // Profit is the sort key, so changing it in place would break the tree order.
@@ -272,10 +275,10 @@ bool AVLTreeStore::removeByOrderId(long long orderId) {
     return true;
 }
 
-vector<SalesRecord> AVLTreeStore::getTopK(int k) {
-    vector<SalesRecord> results;
-    collectTopK(root, k, results);
-    return results;
+int AVLTreeStore::getTopK(int k, SalesRecord* results) {
+    int count = 0;
+    collectTopK(root, k, results, count);
+    return count;
 }
 
 int AVLTreeStore::getTreeHeight() {

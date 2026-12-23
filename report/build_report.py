@@ -181,9 +181,9 @@ def main():
 
     story.append(Paragraph("2. Theoretical Complexity Analysis", styles["SecHead"]))
     story.append(Paragraph(
-        "All three implementations follow the same <code>DataStore</code> interface with no STL associative "
-        "or linked containers (<code>std::map</code>, <code>std::unordered_map</code>, <code>std::list</code>). "
-        "<code>std::vector</code> is used only for CSV parsing buffers and query result lists. Because the AVL "
+        "All three implementations have the same public functions and use no STL containers: no "
+        "<code>std::map</code>, <code>std::unordered_map</code>, <code>std::list</code>, or <code>std::vector</code>. "
+        "Query results are copied into arrays passed in by the caller. Because the AVL "
         "tree is keyed by <code>(totalProfit, orderId)</code> rather than <code>orderId</code> alone, any "
         "operation given only <code>orderId</code> must locate the target node via an O(N) traversal before "
         "performing O(log N) rebalancing.",
@@ -212,10 +212,10 @@ def main():
     story.append(Paragraph("3. System Architecture &amp; Implementation Details", styles["SecHead"]))
     story.append(Paragraph(
         "The codebase separates data storage, CSV ingestion, benchmarking, and CLI interaction cleanly under "
-        "<code>include/</code> and <code>src/</code>. A single abstract base class (<code>DataStore</code>) "
-        "exposes <code>insert</code>, <code>findByOrderId</code>, <code>findByProfitRange</code>, "
+        "<code>include/</code> and <code>src/</code>. Each store class "
+        "has the same functions: <code>insert</code>, <code>findByOrderId</code>, <code>findByProfitRange</code>, "
         "<code>updateProfit</code>, <code>removeByOrderId</code>, <code>getSize</code>, <code>getMemoryBytes</code>, "
-        "and <code>getName</code>. Each store has a destructor that frees all of its heap memory "
+        "and <code>getName</code>, so the benchmark and tests use one <code>template</code> function for all three. Each store has a destructor that frees all of its heap memory "
         "(the array, every tree node, or the slot table) so no memory is leaked.",
         styles["Body"],
     ))

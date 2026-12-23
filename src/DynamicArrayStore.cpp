@@ -42,14 +42,15 @@ SalesRecord* DynamicArrayStore::findByOrderId(long long orderId) {
     return NULL;
 }
 
-vector<SalesRecord> DynamicArrayStore::findByProfitRange(double minProfit, double maxProfit) {
-    vector<SalesRecord> results;
+int DynamicArrayStore::findByProfitRange(double minProfit, double maxProfit, SalesRecord* results) {
+    int count = 0;
     for (int i = 0; i < size; i++) {
         if (records[i].totalProfit >= minProfit && records[i].totalProfit <= maxProfit) {
-            results.push_back(records[i]);
+            results[count] = records[i];
+            count++;
         }
     }
-    return results;
+    return count;
 }
 
 bool DynamicArrayStore::updateProfit(long long orderId, double newProfit) {

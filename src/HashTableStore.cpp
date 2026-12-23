@@ -98,16 +98,17 @@ SalesRecord* HashTableStore::findByOrderId(long long orderId) {
 }
 
 // A hash table is not sorted by profit, so every slot must be checked.
-vector<SalesRecord> HashTableStore::findByProfitRange(double minProfit, double maxProfit) {
-    vector<SalesRecord> results;
+int HashTableStore::findByProfitRange(double minProfit, double maxProfit, SalesRecord* results) {
+    int count = 0;
     for (int i = 0; i < capacity; i++) {
         if (table[i].state == OCCUPIED &&
             table[i].data.totalProfit >= minProfit &&
             table[i].data.totalProfit <= maxProfit) {
-            results.push_back(table[i].data);
+            results[count] = table[i].data;
+            count++;
         }
     }
-    return results;
+    return count;
 }
 
 bool HashTableStore::updateProfit(long long orderId, double newProfit) {
