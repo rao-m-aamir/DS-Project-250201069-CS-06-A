@@ -52,12 +52,10 @@ DS-Project-250201069-CS-06-A/
 │   ├── README.md
 │   └── sample_100_rows.csv
 ├── benchmarks/
-│   ├── results.csv
-│   └── plot_results.py
+│   └── results.csv
 ├── report/
 │   ├── plots/
-│   ├── build_report.py
-│   └── MarginPulse_Report.pdf
+│   └── screenshots/
 ├── Makefile
 ├── build.bat
 ├── build_gui.bat
@@ -88,7 +86,6 @@ make test
 ### Run Automated 10k–100k Benchmark Suite
 ```powershell
 build\marginpulse.exe --benchmark
-python benchmarks\plot_results.py
 ```
 
 ### GUI Dashboard (raylib)
@@ -119,7 +116,7 @@ Workload: bulk CSV load + 4,000 exact ID lookups (2k hits, 2k misses) + 2,000 pr
 | `AVLTree` | 100,000 | 248.27 | 6,271.50 | 181.24 | 1,866.66 | 1,886.75 | 17.18 |
 | `HashTable` | 100,000 | 256.20 | 0.10 | 4,718.57 | 0.06 | 0.28 | 37.92 |
 
-Full results for `N = 10k, 25k, 50k, 100k` are saved in [benchmarks/results.csv](benchmarks/results.csv), with charts in `report/plots/` and analysis in `report/MarginPulse_Report.pdf`.
+Full results for `N = 10k, 25k, 50k, 100k` are saved in [benchmarks/results.csv](benchmarks/results.csv), with charts in `report/plots/` and on the dashboard's Benchmarks page.
 
 ---
 

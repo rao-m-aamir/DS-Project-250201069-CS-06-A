@@ -28,6 +28,11 @@ public:
     HashTableStore();
     ~HashTableStore();
 
+    // A store must not be copied: both copies would point to the same memory
+    // and both destructors would delete it. These lines make copying a compile error.
+    HashTableStore(const HashTableStore&) = delete;
+    HashTableStore& operator=(const HashTableStore&) = delete;
+
     void insert(const SalesRecord& rec);
     SalesRecord* findByOrderId(long long orderId);
     bool updateProfit(long long orderId, double newProfit);

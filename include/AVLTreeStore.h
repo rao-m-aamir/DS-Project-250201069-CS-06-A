@@ -39,6 +39,11 @@ public:
     AVLTreeStore();
     ~AVLTreeStore();
 
+    // A store must not be copied: both copies would point to the same memory
+    // and both destructors would delete it. These lines make copying a compile error.
+    AVLTreeStore(const AVLTreeStore&) = delete;
+    AVLTreeStore& operator=(const AVLTreeStore&) = delete;
+
     void insert(const SalesRecord& rec);
     SalesRecord* findByOrderId(long long orderId);
     bool updateProfit(long long orderId, double newProfit);
