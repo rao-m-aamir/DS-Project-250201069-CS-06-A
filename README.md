@@ -84,6 +84,23 @@ build\marginpulse.exe --benchmark "C:\path\to\100000 Sales Records.csv" benchmar
 python benchmarks\plot_results.py
 ```
 
+### GUI Dashboard (raylib)
+```bat
+build_gui.bat
+build\dashboard.exe
+```
+`build_gui.bat` downloads raylib 6.2 into `third_party/raylib` the first time (the download is checked against the official SHA-256) and builds `build\dashboard.exe`. To load the full dataset, drag `100000 Sales Records.csv` onto the window or type its path on the Overview page.
+
+The dashboard has four pages:
+- **Overview:** dataset loading, size, memory and insert time of each structure, and a time-complexity table.
+- **Search & Edit:** find, update or delete an order, run profit-range and top-K queries, and compare the time each structure takes.
+- **Structures:** the top 5 levels of the AVL tree, a map of every hash table slot (empty, occupied, tombstone) and the dynamic array's capacity.
+- **Benchmarks:** charts of `benchmarks/results.csv`, and a button that reruns the benchmark in the background.
+
+`build\dashboard.exe --screenshots "<csv>"` saves a picture of each page to `report/screenshots/`.
+
+![Dashboard overview](report/screenshots/dashboard_overview.png)
+
 ---
 
 ## Benchmark Summary (N = 100,000)

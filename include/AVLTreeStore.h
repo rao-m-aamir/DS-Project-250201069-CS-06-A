@@ -53,6 +53,8 @@ public:
     // results must have room for k records. Returns how many were copied.
     int getTopK(int k, SalesRecord* results);
 
+    // The top node of the tree (used by the dashboard to draw the tree).
+    AVLNode* getRoot();
     int getTreeHeight();
     int getSize();
     int getMemoryBytes();

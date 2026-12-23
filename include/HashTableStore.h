@@ -37,6 +37,8 @@ public:
     // results must have room for getSize() records. Returns how many were copied.
     int findByProfitRange(double minProfit, double maxProfit, SalesRecord* results);
 
+    // EMPTY, OCCUPIED or DELETED (used by the dashboard to draw the table).
+    int getSlotState(int index);
     int getCapacity();
     int getTombstones();
     double getLoadFactor();

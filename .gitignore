@@ -27,3 +27,6 @@ data/*.csv
 # Node / optional frontend
 node_modules/
 dashboard/dist/
+
+# raylib is downloaded by build_gui.bat
+third_party/

@@ -281,6 +281,10 @@ int AVLTreeStore::getTopK(int k, SalesRecord* results) {
     return count;
 }
 
+AVLNode* AVLTreeStore::getRoot() {
+    return root;
+}
+
 int AVLTreeStore::getTreeHeight() {
     return height(root);
 }
